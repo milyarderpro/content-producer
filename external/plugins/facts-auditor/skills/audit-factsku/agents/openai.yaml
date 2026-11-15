@@ -1,0 +1,6 @@
+interface:
+  display_name: "Factsku Auditor"
+  short_description: "Audit independen naskah Factsku dan gaya bahasanya"
+  default_prompt: "Gunakan $audit-factsku untuk mengaudit naskah ini terhadap referensi Daily Facts, termasuk payoff dan penyampaiannya."
+policy:
+  allow_implicit_invocation: true

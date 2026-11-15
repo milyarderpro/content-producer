@@ -1,0 +1,26 @@
+{
+  "interface": {
+    "capabilities": [
+      "Interactive"
+    ],
+    "category": "Creativity",
+    "defaultPrompt": [
+      "Audit naskah berikut terhadap referensi Daily Facts, termasuk surprise, payoff, urutan, dan gaya bahasanya.",
+      "Audit semua naskah berikut secara independen, lalu berikan ringkasan verdict dan prioritas revisi.",
+      "Audit ulang versi revisi ini dan periksa apakah masalah sebelumnya benar-benar terselesaikan."
+    ],
+    "developerName": "Damaris Mayert",
+    "displayName": "Factsku Auditor",
+    "longDescription": "Tempelkan satu atau banyak naskah trivia berbahasa Inggris. Auditor membandingkannya dengan 18 referensi Daily Facts, menilai surprise, payoff, variasi penemuan, alur, dan gaya bahasa, serta memberikan verdict editorial, skor DNA, dan prioritas revisi. Fakta diasumsikan sudah diverifikasi sebelum audit; plugin tidak mengubah draft, approval, atau publikasi.",
+    "shortDescription": "Audit fakta, payoff & bahasa"
+  },
+  "name": "factsku-auditor",
+  "version": "0.2.0",
+  "description": "Audit independen naskah Factsku terhadap referensi Daily Facts: surprise, payoff, alur perhatian, dan gaya bahasa.",
+  "author": {
+    "name": "Damaris Mayert",
+    "email": "heuckshortino18031998tes@hotmail.com"
+  },
+  "keywords": [],
+  "skills": "./skills"
+}
