@@ -7,6 +7,7 @@ export default tseslint.config(
     ignores: [
       'artifacts/**',
       'coverage/**',
+      'external/**',
       'node_modules/**',
       'supabase/.branches/**',
       'auth-frontend/dist/**',

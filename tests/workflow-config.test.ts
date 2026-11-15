@@ -174,7 +174,7 @@ describe('Workflow aktif menjaga batas CI dan gate backend', () => {
   it('Prettier opsional dan enam source check tetap wajib berurutan', () => {
     expect(ci).not.toMatch(/(?:ci-formatted-paths|prettier --check|Format changed files)/);
     expect(checkScript).not.toContain("['format:check']");
-    expect(ci).toContain('git diff --check "$base" HEAD');
+    expect(ci).toContain(`git diff --check "$base" HEAD -- . ':(top,exclude)external/**'`);
     expect(ci).toContain('pnpm install --frozen-lockfile');
     expect(ci).toContain('run: pnpm run check');
     const commands = [...checkScript.matchAll(/\['([^']+)'\]/g)].map((match) => match[1]);
@@ -233,6 +233,36 @@ describe('Workflow aktif menjaga batas CI dan gate backend', () => {
       expect(source).toContain('contents: read');
       expect(source).not.toMatch(/(?:contents|actions|id-token|deployments): write/);
     }
+  });
+
+  it('filter otomatis hanya mengecualikan external dan menyisakan dispatch manual', () => {
+    for (const event of ['push', 'pull_request']) {
+      const start = ci.indexOf(`  ${event}:\n`);
+      expect(start).toBeGreaterThan(0);
+      const block = ci.slice(start).split('\n').slice(1, 3);
+      expect(block).toEqual([
+        '    branches: [main]',
+        "    paths-ignore: ['external/**']",
+      ]);
+    }
+    expect(ci).toMatch(/^ {2}workflow_dispatch:/m);
+  });
+
+  it('lint mengabaikan external tanpa melewati source sistem', async () => {
+    const { ESLint } = await import('eslint');
+    const eslint = new ESLint();
+    for (const path of ['external/independent.js', 'external/plugins/nested/source.ts']) {
+      expect(await eslint.isPathIgnored(path)).toBe(true);
+    }
+    expect(await eslint.isPathIgnored('scripts/check.ts')).toBe(false);
+  });
+
+  it('format manual mengabaikan external tanpa melewati konfigurasi sistem', async () => {
+    const { getFileInfo } = await import('prettier');
+    for (const path of ['external/independent.json', 'external/plugins/nested/agents/openai.yaml']) {
+      expect((await getFileInfo(path, { ignorePath: '.prettierignore' })).ignored).toBe(true);
+    }
+    expect((await getFileInfo('package.json', { ignorePath: '.prettierignore' })).ignored).toBe(false);
   });
 
   it('candidate manual mengunci SHA dan agregasi bukti dua shard', () => {

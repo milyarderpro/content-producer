@@ -85,6 +85,59 @@ function classify(before: Record<string, string>, after: Record<string, string>,
 }
 
 describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
+  it.each(['push', 'pull_request'])(
+    'mengabaikan addition/deletion external pada %s tanpa memilih check sistem',
+    (event) => {
+      const external = {
+        'external/plugins/independent/source.ts': 'export const value = 1;\n',
+        'external/plugins/independent/source.js': 'const value = 1;\n',
+        'external/plugins/independent/plugin.json': '{}\n',
+        'external/masterprompt/with spaces.md': 'Independent\n',
+      };
+      for (const result of [classify({}, external, event), classify(external, {}, event)]) {
+        expect(Object.values(result.checks)).toEqual(Array(5).fill('false'));
+      }
+    },
+  );
+
+  it('whitespace external tidak memblokir check MCP pada perubahan campuran', () => {
+    const result = classify({}, {
+      'external/plugins/independent/source.ts': 'independent   \n',
+      'supabase/functions/mcp/handler.ts': 'export const value = 1;\n',
+    });
+    expect(result.checks).toEqual({
+      need_check: 'true', mcp_changed: 'true', probe_changed: 'false',
+      package_changed: 'false', backend_review: 'true',
+    });
+  });
+
+  it('tetap menolak whitespace sistem saat external ikut berubah', () => {
+    expect(() => classify({}, {
+      'external/plugins/independent/source.ts': 'independent   \n',
+      'scripts/changed.ts': 'export const value = 1;   \n',
+    })).toThrow();
+  });
+
+  it.each(['supabase/functions/mcp/handler.ts', 'plugin/skills/example.md'])(
+    'pemindahan dua arah antara external dan %s tetap memilih check sistem',
+    (systemPath) => {
+      const content = 'Moved unchanged\n';
+      const externalPath = 'external/plugins/independent/moved.md';
+      for (const result of [
+        classify({ [systemPath]: content }, { [externalPath]: content }),
+        classify({ [externalPath]: content }, { [systemPath]: content }),
+      ]) {
+        expect(result.checks[systemPath.startsWith('plugin/')
+          ? 'package_changed' : 'mcp_changed']).toBe('true');
+      }
+    },
+  );
+
+  it('tidak mengabaikan folder bernama external di dalam source sistem', () => {
+    const result = classify({}, { 'scripts/external/helper.ts': 'export const value = 1;\n' });
+    expect(result.checks.need_check).toBe('true');
+  });
+
   it('mengaktifkan project check untuk deletion TypeScript', () => {
     const result = classify({ 'scripts/old.ts': 'export const value = 1;\n' }, {});
     expect(result.checks.need_check).toBe('true');

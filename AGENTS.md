@@ -143,6 +143,14 @@ chat**, bukan melarang pemicu gate yang sudah diizinkan.
 
 ## 6. Disiplin perubahan repository
 
+`external/` menyimpan proyek mandiri yang tetap dilacak Git. Perubahan khusus
+`external/**` tidak memerlukan test, lint, format, build, packaging, atau CI
+Content Producer. Jangan mengimpor isinya sebagai dependency source, test,
+fixture, atau paket sistem. Pada perubahan campuran, pilih pemeriksaan dari
+path sistem yang berubah; perubahan konfigurasi batas ini tetap perlu regresi
+CI dan `pnpm run check`. Lihat [panduan external](external/README.md) dan
+[CR-063](docs/decisions/2026-11-15-cr-063-external-independent-scope.md).
+
 Pertahankan perubahan pengguna, termasuk file untracked. Jangan reset pekerjaan,
 rewrite migration, force-push, atau memakai Git destruktif tanpa instruksi eksplisit.
 Commit, push, PR, merge, deployment, dan perubahan data adalah tindakan berbeda;

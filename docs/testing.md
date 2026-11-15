@@ -231,7 +231,7 @@ fokus untuk paket/MCP dan manual card yang terdampak sesuai scope perubahan.
 
 | Workflow                                                                      | Peran                                                                                                                                                   |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ci.yml](../.github/workflows/ci.yml)                                         | PR/push ke main dan manual: whitespace, check source/frontend, MCP/probe/paket sesuai dependency; tanpa database/reset/hosted request                   |
+| [ci.yml](../.github/workflows/ci.yml)                                         | PR/push ke main kecuali perubahan khusus `external/**`, serta manual: whitespace sistem, check source/frontend, MCP/probe/paket sesuai dependency; tanpa database/reset/hosted request |
 | [backend-gate-candidate.yml](../.github/workflows/backend-gate-candidate.yml) | **G4 release gate manual exact-SHA setelah merge PR #105**: source + dua shard terisolasi + aggregate PASS, dengan committed config; **tidak otomatis** |
 | [backend-technical-gate.yml](../.github/workflows/backend-technical-gate.yml) | Full legacy CR-020/044 manual exact-SHA: **rollback sekarang**, gate historis sebelum merge; satu stack + `test-all`                                    |
 | [hosted-oauth-probe.yml](../.github/workflows/hosted-oauth-probe.yml)         | Probe hosted manual pada main: metadata publik dan challenge tanpa token; tanpa business tools/call                                                     |
@@ -250,6 +250,28 @@ Classifier light CI kini menyertakan deletion dan memecah rename menjadi dua pat
 untuk memilih check. Path dengan spasi tetap diklasifikasikan sebagai satu file;
 tidak ada daftar path formatter. Regresi shell workflow diuji
 dengan tree Git lokal, tanpa commit atau koneksi GitHub.
+
+Sesuai [CR-063](decisions/2026-11-15-cr-063-external-independent-scope.md),
+`external/` merupakan penyimpanan proyek mandiri, bukan input pemeriksaan
+Content Producer. Filter `paths-ignore: ['external/**']` pada push/PR melewati
+workflow untuk perubahan khusus folder itu pada evaluasi path normal GitHub.
+Pada perubahan campuran, classifier melewati path external dan whitespace light
+CI memakai `git diff --check "$base" HEAD -- . ':(top,exclude)external/**'`.
+Pemindahan source sistem ke external tetap memilih check dari path lama yang
+dihapus; pemindahan sebaliknya memilih check dari path sistem baru.
+
+ESLint dan Prettier root mengabaikan external; include TypeScript, Vitest,
+frontend, MCP/database dan sumber packaging tetap terbatas pada direktori sistem.
+Jangan menambah external sebagai import, fixture, atau input paket sistem.
+Regresi batas CI memakai path sintetis, bukan membaca atau menguji isi plugin
+mandiri. Perubahan khusus external tidak mewajibkan validasi Content Producer.
+
+Dispatch manual/event tanpa base valid tetap memilih semua pemeriksaan sistem;
+gate G4/legacy manual dan kontrol exact-SHA tidak diubah. Filter path GitHub
+memiliki batas evaluasi diff; lihat [dokumentasi GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#git-diff-comparisons).
+Sebelum mengubah filter atau mewajibkan status check, periksa protection/ruleset
+terkini agar workflow yang dilewati tidak menahan merge. Pemeriksaan 15 November
+2026: `main` tidak protected, required contexts/checks kosong, ruleset kosong.
 
 Pemetaan kini mencakup kontrak tool/DNA, coverage input, fixture/dataset, konfigurasi
 frontend, lock/config Deno, pin runtime, dan perubahan workflow itu sendiri.

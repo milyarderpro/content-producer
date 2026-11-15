@@ -2,6 +2,7 @@ artifacts/
 archive/
 coverage/
 dataset-reference/
+external/
 node_modules/
 pnpm-lock.yaml
 plans/

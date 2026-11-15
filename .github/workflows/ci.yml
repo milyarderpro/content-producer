@@ -3,8 +3,10 @@ name: CI - source, MCP, dan paket
 on:
   push:
     branches: [main]
+    paths-ignore: ['external/**']
   pull_request:
     branches: [main]
+    paths-ignore: ['external/**']
   workflow_dispatch:
 
 permissions:
@@ -57,7 +59,7 @@ jobs:
             all_checks=true
           fi
           echo "HEAD $(git rev-parse HEAD); base $base; all_checks=$all_checks"
-          git diff --check "$base" HEAD
+          git diff --check "$base" HEAD -- . ':(top,exclude)external/**'
           mapfile -d '' -t files < <(git diff --name-only --no-renames --diff-filter=ACMRD -z "$base" HEAD)
           need_check="$all_checks"
           mcp_changed="$all_checks"
@@ -65,6 +67,10 @@ jobs:
           package_changed="$all_checks"
           backend_review="$all_checks"
           for file in "${files[@]}"; do
+            # Proyek mandiri tetap dilacak Git, di luar pemeriksaan sistem.
+            case "$file" in
+              external/*) continue ;;
+            esac
             case "$file" in
               docs/editorial/reference-example-sources.md)
                 need_check=true ;;
