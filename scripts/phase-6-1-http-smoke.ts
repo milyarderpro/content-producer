@@ -60,27 +60,21 @@ for (const [label, body, bearer] of [
     headers: { ...headers, ...(bearer ? { Authorization: 'Bearer invalid' } : {}) },
     body,
   });
-  expectStatus(response.status, bearer ? 401 : 200, label);
-  if (!bearer) continue;
-  if (!response.headers.get('WWW-Authenticate')?.includes(url + '/oauth-protected-resource'))
+  expectStatus(response.status, 401, label);
+  if (response.headers.get('WWW-Authenticate') !== 'Bearer')
     throw new Error(`${label}: incorrect challenge`);
 }
 const malformed = await fetch(url, {
-  method: 'POST', headers: { ...headers, Authorization: 'Bearer cp_short' }, body: initializeBody,
+  method: 'POST',
+  headers: { ...headers, Authorization: 'Bearer cp_short' },
+  body: initializeBody,
 });
 expectStatus(malformed.status, 401, 'malformed API key');
 if (malformed.headers.get('WWW-Authenticate') !== 'Bearer') throw Error('KEY_CHALLENGE');
 expectStatus((await fetch(url)).status, 401, 'GET MCP is closed');
 const discovery = await fetch(url + '/oauth-protected-resource');
-expectStatus(discovery.status, 200, 'OAuth resource discovery');
-const metadata = (await discovery.json()) as Record<string, unknown>;
-if (
-  metadata.resource !== url ||
-  !Array.isArray(metadata.authorization_servers) ||
-  !Array.isArray(metadata.scopes_supported)
-)
-  throw new Error('OAuth discovery mismatch');
+expectStatus(discovery.status, 404, 'legacy discovery is closed');
 expectStatus((await fetch(url, { method: 'OPTIONS' })).status, 204, 'MCP preflight');
 expectStatus((await fetch(`${url}/not-a-route`)).status, 404, 'unknown route');
-console.log('API key and OAuth discovery smoke PASS.');
+console.log('Key-only HTTP smoke PASS.');
 export {};

@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -15,11 +16,9 @@ const renewedExpiry = '2026-10-13T13:00:00Z';
 const context: RequestContext = {
   requestId: '6.5-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'signed-user-jwt-fixture',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-anon-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const item = {
   plan_item_public_id: itemId,
@@ -140,20 +139,20 @@ Deno.test('6.5 claims retain OAuth and annotations after 6.11 expansion', async 
     const tool = tools.find((t) => t.name === name);
     assert(tool, 'missing claim tool ' + name);
     const meta = tool._meta as { securitySchemes?: Array<{ type: string; scopes: string[] }> };
-    assert(meta?.securitySchemes?.[0]?.type === 'oauth2', 'OAuth scheme');
-    assert(meta?.securitySchemes?.[0]?.scopes?.join(' ') === 'openid email', 'OAuth scopes');
+    assert(!meta?.securitySchemes, 'host metadata');
+
     const annotations = tool.annotations as Record<string, boolean>;
     assert(annotations.readOnlyHint === false, 'claim tool must be a write');
     assert(
       annotations.destructiveHint === false && annotations.openWorldHint === false,
       'annotations',
     );
-    assert(!Object.hasOwn(meta, 'openai/profile'), 'claim tool cannot be profile');
+    assert(!Object.hasOwn(meta ?? {}, 'openai/profile'), 'claim tool cannot be profile');
     assert(
       (tool.inputSchema as { additionalProperties?: boolean }).additionalProperties === false,
       'closed input',
     );
-    assert(!Object.hasOwn(tool, 'outputSchema'), 'optional output schema omitted from catalog');
+    assert(Object.hasOwn(tool, 'outputSchema'), 'output schema required');
   }
   assert(
     tools.some((t) => t.name === 'trivia_find_similar_facts_v2'),
@@ -162,7 +161,7 @@ Deno.test('6.5 claims retain OAuth and annotations after 6.11 expansion', async 
 });
 
 Deno.test(
-  '6.5 public MCP calls forward only allowlisted api RPCs with original JWT, lease, key, token and safe failure',
+  '6.5 public MCP calls forward only allowlisted api RPCs with no forwarded credentials, lease, key, token and safe failure',
   async () => {
     const original = globalThis.fetch;
     const calls: Array<{ name: string; params: Record<string, unknown> }> = [];
@@ -171,8 +170,8 @@ Deno.test(
       const headers = new Headers(init?.headers);
       assert(String(input).endsWith('/rest/v1/rpc/' + name), 'wrong RPC endpoint');
       assert(headers.get('Content-Profile') === 'api', 'api RPC schema');
-      assert(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'original user JWT');
-      assert(headers.get('apikey') === context.publishableKey, 'publishable key only');
+      assert(headers.get('Authorization') === null, 'no user credentials');
+      assert(headers.get('apikey') === null, 'publishable key only');
       assert(init?.method === 'POST' && init.redirect === 'error', 'RPC transport');
       const params = JSON.parse(String(init.body)) as Record<string, unknown>;
       calls.push({ name, params });

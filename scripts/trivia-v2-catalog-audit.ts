@@ -139,12 +139,12 @@ export async function runCatalogAudit(): Promise<void> {
   ]);
   const retiredMaintenanceV1 = new Set(['api.trivia_reverify_fact', 'api.trivia_correct_fact']);
   const retiredSignatures: string[] = [];
-  // Compare the archived ACL plus exactly the reviewed guard grant.
+  // CR-064 replaces the archived authenticated grant with the guard grant on API functions.
   for (const original of archived.extra.functions as CatalogFunction[]) {
     const granted = original.signature.startsWith('api.') ||
       original.signature === 'internal.current_auth_uid_v1()';
     const previous = granted
-      ? { ...original, acl: original.acl.replace(/}$/, ',cp_mcp_guard=X/' + original.owner + '}') }
+      ? { ...original, acl: original.acl.replace(',authenticated=X/content_producer_api_owner', '').replace(/}$/, ',cp_mcp_guard=X/' + original.owner + '}') }
       : original;
     const current = catalog.functions.find(({ signature }) => signature === previous.signature);
     if (
@@ -228,7 +228,7 @@ export async function runCatalogAudit(): Promise<void> {
   const audit = JSON.parse(sql(`begin read only; ${auditSql} commit;`));
   const expectedNames = activeMcpToolNames();
   assert.equal(audit.api_function_count, expectedNames.length);
-  assert.equal(audit.authenticated_api_execute_count, expectedNames.length);
+  assert.equal(audit.authenticated_api_execute_count, 0);
   assert.equal(audit.business_table_count, 20);
   assert.equal(audit.rls_enabled_table_count, 20);
   // The legacy query counts overloads/names, not signature sets. Validate both

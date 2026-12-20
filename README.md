@@ -1,7 +1,7 @@
 # Content Producer
 
 Content Producer membantu pemilik menyiapkan konten trivia Facebook melalui
-plugin PRIVATE ChatGPT dan layanan MCP berbasis Supabase. Alurnya mencakup riset,
+agen AI yang terhubung ke layanan MCP berbasis Supabase. Alurnya mencakup riset,
 pemeriksaan duplikasi, draft v2, review, persetujuan, rencana konten,
 serta pencatatan publikasi dan performa secara manual.
 
@@ -26,9 +26,15 @@ Indeks lengkap ada di [docs/README.md](docs/README.md). Kontrak frozen dalam
 
 ## Status dan alur kerja aktif
 
-Project sudah digunakan di production menurut pemilik. Source menggunakan default
-owner OAuth dengan app `mcpku2`. Kandidat source CR-062 menyediakan 33 tool owner OAuth,
-yaitu 12 Baca dan 21 Tulis, termasuk dua tool katalog editorial; lima tool khusus
+Kandidat CR-064 memakai API key tanpa plugin atau login browser.
+Hubungkan agen ke `https://xjonnilnypchtxogtopb.supabase.co/functions/v1/mcp`
+dan kirim `Authorization: Bearer <API_KEY>` pada setiap permintaan.
+Gunakan key baca untuk pemeriksaan awal. Coba `get_account_profile` dan
+`get_workspace_context` dengan input `{}`. Panduan pengelolaan key ada di
+[operations](docs/operations.md). [Bukti online](docs/live-test/results.md)
+memisahkan rilis transisi v42 dari kandidat penutupan akses lama.
+
+Katalog menyediakan 33 tool, yaitu 12 Baca dan 21 Tulis, termasuk dua tool katalog editorial; lima tool khusus
 trivia v1 tetap pensiun. Config1/2 serta batas bukti dijelaskan pada
 [kontrak MCP editorial](docs/contracts/trivia-editorial-mcp.md). Ringkasan
 versi source dan bukti deployment yang tercatat dipusatkan di
@@ -83,7 +89,7 @@ dan check non-style sesuai risiko tetap wajib. Keputusan aktif ada di
 **Gate rilis G4 aktif:** dispatch
 [`backend-gate-candidate.yml`](.github/workflows/backend-gate-candidate.yml)
 **manual pada exact final SHA `main`**; syarat formal adalah source,
-dua shard terisolasi **15+18 = 33 file/132 kasus database** dan aggregate
+dua shard terisolasi **17+18 = 35 file/242 kasus database** dan aggregate
 PASS pada SHA/hash sama. Tidak ada trigger otomatis atau required branch
 protection check. `pnpm run gate:source`, `gate:backend`, `gate:full`
 adalah komponen G4; lokal `DIAGNOSTIC_CONFIG_OVERLAY` hanya diagnostik.
@@ -102,8 +108,7 @@ dan [testing](docs/testing.md).
 
 ## Batas produk dan perubahan
 
-- `plugin/` berisi source paket dan instruksi ChatGPT; packaging tidak sama
-  dengan instalasi plugin.
+- `plugin/` menyimpan paket ChatGPT historis. MCP berjalan mandiri.
 - `auth-frontend/` terbatas pada autentikasi/consent dan utilitas uji terkait;
   bukan dashboard produk.
 - `supabase/` berisi migration, RPC, Edge MCP, dan test database. Aturan transaksi
@@ -111,4 +116,4 @@ dan [testing](docs/testing.md).
 - Canva dan Facebook tetap dikerjakan manual; backend tidak membuat video,
   memublikasikan post, atau mengambil analitik Facebook secara otomatis.
 - Perubahan kode, merge, deploy, dan perubahan data production mempunyai scope
-  izin masing-masing. Pertahankan owner OAuth, RLS, CAS, dan bukti hasil yang jujur.
+  izin masing-masing. Pertahankan verifikasi API key dan owner, RLS, CAS, dan bukti hasil yang jujur.

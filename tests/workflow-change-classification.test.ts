@@ -95,7 +95,7 @@ describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
         'external/masterprompt/with spaces.md': 'Independent\n',
       };
       for (const result of [classify({}, external, event), classify(external, {}, event)]) {
-        expect(Object.values(result.checks)).toEqual(Array(5).fill('false'));
+        expect(Object.values(result.checks)).toEqual(Array(4).fill('false'));
       }
     },
   );
@@ -106,7 +106,7 @@ describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
       'supabase/functions/mcp/handler.ts': 'export const value = 1;\n',
     });
     expect(result.checks).toEqual({
-      need_check: 'true', mcp_changed: 'true', probe_changed: 'false',
+      need_check: 'true', mcp_changed: 'true',
       package_changed: 'false', backend_review: 'true',
     });
   });
@@ -170,9 +170,9 @@ describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
     ).toThrow();
   });
 
-  it('perubahan workflow memilih source, MCP, probe, dan package', () => {
+  it('perubahan workflow memilih source, MCP, dan package', () => {
     const result = classify({}, { '.github/workflows/ci.yml': 'name: CI\n' });
-    for (const key of ['need_check', 'mcp_changed', 'probe_changed', 'package_changed']) {
+    for (const key of ['need_check', 'mcp_changed', 'package_changed']) {
       expect(result.checks[key]).toBe('true');
     }
   });
@@ -187,19 +187,19 @@ describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
   );
 
   it.each(['supabase/functions/deno.lock', 'supabase/config.toml', '.deno-version'])(
-    'memilih MCP/probe dan review backend untuk dependency %s',
+    'memilih MCP dan review backend untuk dependency %s',
     (path) => {
       const result = classify({}, { [path]: 'Fixture\n' });
       expect(result.checks.need_check).toBe('true');
       expect(result.checks.mcp_changed).toBe('true');
-      expect(result.checks.probe_changed).toBe('true');
+      expect(result.checks).not.toHaveProperty('probe_changed');
       expect(result.checks.backend_review).toBe('true');
     },
   );
 
-  it('perubahan package dependency memilih source, MCP, probe, dan package', () => {
+  it('perubahan package dependency memilih source, MCP, dan package', () => {
     const result = classify({}, { 'pnpm-lock.yaml': 'lockfileVersion: 9.0\n' });
-    for (const key of ['need_check', 'mcp_changed', 'probe_changed', 'package_changed']) {
+    for (const key of ['need_check', 'mcp_changed', 'package_changed']) {
       expect(result.checks[key]).toBe('true');
     }
   });
@@ -228,7 +228,7 @@ describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
 
   it('manual dispatch memilih semua pemeriksaan ringan meski diff kosong', () => {
     const result = classify({}, {}, 'workflow_dispatch');
-    for (const key of ['need_check', 'mcp_changed', 'probe_changed', 'package_changed']) {
+    for (const key of ['need_check', 'mcp_changed', 'package_changed']) {
       expect(result.checks[key]).toBe('true');
     }
     expect(result.checks.backend_review).toBe('true');

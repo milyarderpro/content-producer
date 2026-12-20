@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -12,11 +13,9 @@ const stamp = '2026-10-14T12:00:00Z';
 const context: RequestContext = {
   requestId: '6.10-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'original-user-jwt',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const payload = {
   schema_version: 1,
@@ -216,34 +215,34 @@ response.reschedule_post = {
 };
 
 Deno.test(
-  '6.10: post-edit schemas remain closed among 33 OAuth tools with destructive annotations',
+  '6.10: post-edit schemas remain closed among 33 key tools with destructive annotations',
   async () => {
     const tools = (await mcp('tools/list')).result.tools;
     check(MCP_TOOL_COUNT === 33 && tools.length === 33, 'EXACT_36');
     for (const name of POST_EDIT_TOOL_NAMES) {
       const tool = tools.find((x: { name: string }) => x.name === name);
       check(tool?.inputSchema.additionalProperties === false, 'CLOSED_INPUT');
-      check(!Object.hasOwn(tool ?? {}, 'outputSchema'), 'OPTIONAL_OUTPUT_OMITTED');
-      check(tool?._meta.securitySchemes[0].type === 'oauth2', 'OAUTH');
+      check(Object.hasOwn(tool ?? {}, 'outputSchema'), 'OUTPUT_SCHEMA_REQUIRED');
+    check(tool && !tool._meta?.securitySchemes, 'host metadata');
       check(
         tool.annotations.openWorldHint === false && tool.annotations.destructiveHint === true,
         'ANNOTATIONS',
       );
       check(tool.annotations.readOnlyHint === false, 'WRITE_TOOL');
-      check(!Object.hasOwn(tool._meta, 'openai/profile'), 'NO_PROFILE');
+      check(!Object.hasOwn(tool._meta ?? {}, 'openai/profile'), 'NO_PROFILE');
     }
   },
 );
 Deno.test(
-  '6.10: forward original owner JWT, strict CAS and null schedule to exact public RPCs',
+  '6.10: forward no owner credentials, strict CAS and null schedule to exact public RPCs',
   async () => {
     const oldFetch = globalThis.fetch;
     const calls: Array<{ name: string; params: Record<string, unknown> }> = [];
     globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
       const name = String(input).split('/').pop()!;
       const headers = new Headers(init?.headers);
-      check(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'ORIGINAL_JWT');
-      check(headers.get('apikey') === context.publishableKey, 'PUBLIC_KEY');
+      check(headers.get('Authorization') === null, 'NO_JWT');
+      check(headers.get('apikey') === null, 'NO_PUBLIC_KEY');
       check(headers.get('Content-Profile') === 'api', 'PUBLIC_RPC');
       calls.push({ name, params: JSON.parse(String(init?.body)) });
       return Promise.resolve(Response.json({ response_schema_version: 1, data: response[name] }));
@@ -274,7 +273,7 @@ Deno.test(
         ),
         'NO_IDENTITY_OVERRIDES',
       );
-      check(!JSON.stringify(moved.content).includes(context.accessToken), 'NO_TOKEN_LEAK');
+      check(!JSON.stringify(moved.content).includes('private-fixture-token'), 'NO_TOKEN_LEAK');
     } finally {
       globalThis.fetch = oldFetch;
     }
@@ -309,7 +308,7 @@ Deno.test(
         ['revise_post', { ...reviseArgs, revision_reason: 'secret=private' }],
         ['reschedule_post', { ...scheduleArgs, expected_revision: -1 }],
         ['reschedule_post', { ...scheduleArgs, scheduled_at: 'not a time' }],
-        ['reschedule_post', { ...scheduleArgs, access_token: context.accessToken }],
+        ['reschedule_post', { ...scheduleArgs, access_token: 'private-fixture-token' }],
         ['reschedule_post', { ...scheduleArgs, workspace_public_id: postId }],
       ] as const) {
         const packet = await mcp('tools/call', { name, arguments: args });

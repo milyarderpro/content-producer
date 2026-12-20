@@ -1,8 +1,9 @@
 # Rencana migrasi Content Producer MCP ke API Key
 
-**Status 19 Desember 2026 — rencana, belum diterapkan.** Acuan source
-`d0d2aad79bc95c848c6fb432f69560fe1340caa7`. Kondisi hosted dan kompatibilitas
-Hermes maupun Muse belum diperiksa langsung. Untuk operasi hari ini tetap ikuti
+**Status transisi** · [Rilis dan bukti LIVE](live-test/results.md) mencatat
+Hermes dan client HTTPS independen PASS. Pemilik melewati pengujian aplikasi
+Muse (SKIPPED). Acuan awal di bawah menjelaskan kondisi sebelum rilis.
+Untuk operasi hari ini tetap ikuti
 [operations](operations.md). Dokumen ini tidak memberi izin deploy, mencabut
 akses, mematikan layanan, atau mengubah data production.
 
@@ -105,7 +106,7 @@ pembaruan dokumentasi yang relevan dalam PR yang sama.
   `trivia-fact-library` hanya untuk batas kontrak MCP. Jangan ubah instruksi
   editorial atau menulis ulang keputusan historis.
 - [ ] Rekam katalog, schema, annotation, error dan hasil akses owner/non-owner
-  pada fixture. Verifikasi dukungan header Bearer pada kedua client. Periksa
+  pada fixture. Verifikasi dukungan header Bearer pada kedua jalur wajib. Periksa
   konfigurasi hosted, pemakai OAuth lain, role, grants, hook dan rencana pulih
   dengan izin yang sesuai. Jangan menganggap source sebagai bukti deployment.
 
@@ -185,7 +186,7 @@ diuji. Buat kandidat rilis final tersendiri untuk pembersihan.
 | Target | Tindakan dan syarat |
 | --- | --- |
 | `supabase/functions/mcp/{pilot_db,pilot_write,pilot_write_10_4}.ts` | Hapus setelah pengganti dan tes setara tersedia, keputusan rollback baru disahkan serta semua import dipindah. Buang flag pilot dan grant MAN khusus pilot dari runtime tanpa menghapus bukti historis. |
-| `supabase/functions/mcp/catalog_schema.ts` | Hapus hanya jika katalog SDK lolos uji kedua client dan tidak ada pemakai. Pindahkan helper khusus tes ke fixture jika masih dibutuhkan. |
+| `supabase/functions/mcp/catalog_schema.ts` | Hapus hanya jika katalog SDK lolos uji kedua jalur wajib dan tidak ada pemakai. Pindahkan helper khusus tes ke fixture jika masih dibutuhkan. |
 | `supabase/functions/mcp/trivia_fact.ts` | Kandidat kode v1 di luar registry. Pastikan tidak ada pemakai, lalu hapus beserta pengecualian nama file di tes kontrak. Pertahankan tes penolakan kelima tool lama. |
 | `supabase/functions/mcp-probe/` dan `.github/workflows/hosted-oauth-probe.yml` | Pensiunkan setelah memastikan tidak ada pemakai lain. Hapus konfigurasi probe dan job terkait di light CI bersamaan. Inventaris deployment terpisah. |
 | `auth-frontend/` | Hapus seluruh paket termasuk callback, route pilot, build dan tes hanya jika tidak ada pemakai OAuth lainnya. Bersihkan referensi di script, CI, `.gitignore`, `eslint.config.mjs` dan contoh environment. |
@@ -216,7 +217,7 @@ catatan MAN, hasil QA atau input audit historis demi menghilangkan kata OAuth.
 
 | Pemeriksaan | Bukti yang wajib tersedia |
 | --- | --- |
-| Koneksi | Hermes dan Muse diuji terpisah dengan URL dan key masing-masing, tanpa browser. Verifikasi initialize, daftar 33 tool, profil dan pembacaan workspace. Catat BLOCKED jika client tidak mendukung header. |
+| Koneksi | Hermes dan client HTTPS independen diuji terpisah dengan key baca, tanpa browser. Verifikasi initialize, daftar 33 tool, profil dan pembacaan workspace. Catat BLOCKED jika client tidak mendukung header. |
 | Izin | Key invalid, dicabut, kedaluwarsa, key baca untuk tulis, owner lain, workspace lain, token lama serta RPC langsung ditolak. Pencabutan berlaku pada request berikutnya, termasuk koneksi yang sudah terbuka. |
 | Isolasi | Dua key bersamaan tidak bertukar identitas. Rollback, reuse koneksi pool, konflik revision, replay operation key, claim dan rotasi diuji. Key A dicabut tanpa mengganggu B. |
 | Kontrak | Inspector 33 input valid dan 33 invalid, lima nama v1 absen dan ditolak, owner denial. Uji simpan, baca ulang, revisi, config1/2, JSONB, timestamp dan audit pada fixture terisolasi. Tidak ada Write production untuk pembuktian. |

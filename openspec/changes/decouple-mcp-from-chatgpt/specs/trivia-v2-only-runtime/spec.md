@@ -19,5 +19,6 @@ Rilis MUST diverifikasi dengan gate exact-SHA, penolakan v1, keamanan owner, dan
 
 #### Scenario: Peralihan akses MCP
 - **WHEN** operator menilai kesiapan penghentian OAuth MCP
-- **THEN** Hermes dan Muse masing-masing harus membuktikan initialize, daftar 33 tool, profil dan workspace melalui key sendiri pada runtime terverifikasi tanpa plugin
-- **AND** hasil BLOCKED, FAIL atau NOT RUN pada salah satu client menunda penghentian OAuth
+- **THEN** satu agent eksternal (Hermes) dan satu client HTTPS independen masing-masing harus membuktikan initialize, daftar 33 tool, profil dan workspace dengan key baca pada runtime terverifikasi tanpa browser atau plugin ChatGPT
+- **AND** hasil BLOCKED, FAIL atau NOT RUN pada salah satu jalur wajib menunda penghentian OAuth
+- **AND** uji aplikasi Muse berstatus SKIPPED atas keputusan pemilik dan tidak dihitung sebagai PASS atau syarat rilis

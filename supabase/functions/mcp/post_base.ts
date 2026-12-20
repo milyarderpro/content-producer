@@ -19,7 +19,6 @@ const goal = z.enum(['share', 'save', 'comment', 'follow']);
 const cursor = z.string().min(1).max(512);
 const common = { request_schema_version: version, workspace_public_id: uuid };
 const readAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 const envelope = <T extends z.ZodType>(data: T) =>
   z.strictObject({ response_schema_version: version, data });
 
@@ -413,7 +412,6 @@ export function registerPostBaseTools(server: McpServer, context?: RequestContex
       inputSchema: listInput,
       outputSchema: listOutput,
       annotations: readAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -447,7 +445,6 @@ export function registerPostBaseTools(server: McpServer, context?: RequestContex
       inputSchema: getInput,
       outputSchema: getOutput,
       annotations: readAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

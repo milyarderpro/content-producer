@@ -60,7 +60,7 @@ function rpc(owner: string, expression: string, clientId = 'phase53-write-client
   const rows = queryRows(`
     with setup as materialized (
       select
-        set_config('role', 'authenticated', true),
+        set_config('role', 'cp_mcp_guard', true),
         set_config(
           'request.jwt.claims',
           json_build_object(
@@ -100,7 +100,7 @@ function rpcError(call: () => unknown): string {
 
 function rpcClaims(expression: string, claims: unknown): RpcResponse {
   const rows = queryRows(`with setup as materialized (select
-    set_config('role','authenticated',true),
+    set_config('role','cp_mcp_guard',true),
     set_config('request.jwt.claims',${sqlString(typeof claims === 'string' ? claims : JSON.stringify(claims))},true))
     select ${expression} as result from setup`);
   return rows.at(-1)!.result as RpcResponse;
@@ -153,7 +153,7 @@ function fixtureStatements(sql: string): void {
 }
 
 function callerSql(owner: string, expression: string, clientId = randomUUID()): string {
-  return `begin; set local role authenticated;
+  return `begin; set local role cp_mcp_guard;
     select set_config('request.jwt.claims',${sqlJson({ sub: owner, role: 'authenticated', client_id: clientId })}::text,true);
     select ${expression}; commit;`;
 }
@@ -218,7 +218,7 @@ function expectRpcErrorWithoutContext(expression: string, code: string): void {
   expect(() =>
     queryRows(`
       with setup as materialized (
-        select set_config('role', 'authenticated', true)
+        select set_config('role', 'cp_mcp_guard', true)
       )
       select ${expression} as result
       from setup;
@@ -1332,7 +1332,7 @@ describe('Phase 5.3 page and content-plan write RPCs', () => {
       'update_page',
       'update_trivia_editorial_catalog',
     ]);
-    expect(catalog.authenticated_execute_count).toBe(33);
+    expect(catalog.authenticated_execute_count).toBe(0);
     expect(catalog.non_authenticated_execute_count).toBe(0);
     expect(catalog.unsafe_api_function_count).toBe(0);
     expect(catalog.public_execute_count).toBe(0);

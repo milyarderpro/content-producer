@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { encodeArgs, readTools, writeTools } from './rpc.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import { AuthRejection } from './auth.ts';
@@ -6,11 +7,9 @@ Deno.test('key adapter has exactly the registered tool permissions', async () =>
   const t = createAuthenticatedTransport({
     requestId: 'fixture',
     actorUserId: crypto.randomUUID(),
-    oauthClientId: crypto.randomUUID(),
+    keyId: crypto.randomUUID(),
     workspacePublicId: crypto.randomUUID(),
-    accessToken: '',
-    supabaseUrl: 'https://invalid.example',
-    publishableKey: '',
+    keySession: fixtureSession, keyProfile: 'owner' as const,
   });
   const r = await t.fetch(
     new Request('http://localhost/mcp', {

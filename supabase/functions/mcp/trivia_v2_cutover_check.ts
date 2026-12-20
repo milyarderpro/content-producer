@@ -1,6 +1,7 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
-import { buildPilotRpcStatement } from './pilot_db.ts';
+import { encodeArgs } from './rpc.ts';
 import type { RequestContext } from './auth.ts';
 
 const retired = [
@@ -10,11 +11,9 @@ const retired = [
 const context: RequestContext = {
   requestId: 'v2-cutover-fixture',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: '44444444-4444-4444-8444-444444444444',
-  accessToken: 'fixture-jwt',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'fixture-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 function assert(value: unknown, detail: string): asserts value {
   if (!value) throw new Error(detail);
@@ -58,13 +57,13 @@ Deno.test('CR-062 catalog has exactly 33 tools and refuses v1 calls before datab
       assert(!names.includes(name), 'RETIRED_TOOL_LISTED_' + name);
       const called = await mcp('tools/call', { name, arguments: {} });
       assert(called.error || called.result?.isError, 'RETIRED_CALL_ACCEPTED_' + name);
-      let pilotDenied = false;
+      let adapterDenied = false;
       try {
-        buildPilotRpcStatement(name, {});
+        encodeArgs(name, {});
       } catch {
-        pilotDenied = true;
+        adapterDenied = true;
       }
-      assert(pilotDenied, 'PILOT_ALIAS_ACCEPTED_' + name);
+      assert(adapterDenied, 'RPC_ALIAS_ACCEPTED_' + name);
     }
     for (const name of ['trivia_reverify_fact', 'trivia_correct_fact']) {
       assert(names.includes(name), 'V2_MAINTENANCE_MISSING_' + name);

@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
 
@@ -11,11 +12,9 @@ const retired = [
 const context = {
   requestId: 'cr-059-retired-tools',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: '44444444-4444-4444-8444-444444444444',
-  accessToken: 'fixture-owner-jwt',
-  supabaseUrl: 'https://invalid.example',
-  publishableKey: 'fixture-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 function check(value: unknown, label: string): asserts value {
   if (!value) throw new Error(label);

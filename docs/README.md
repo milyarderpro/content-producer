@@ -15,7 +15,7 @@ tetap mengikuti kode agar mudah ditelusuri oleh pemilik maupun AI.
 5. [Testing](testing.md) — cakupan command, test fokus, gate CI, dan estimasi durasi.
 6. [Operations](operations.md) — identitas runtime, rilis, backup, pemulihan, dan diagnosis.
 7. [Rencana migrasi MCP ke API Key](mcp-api-key-plan.md) — rancangan perubahan,
-   daftar file dan syarat pensiun OAuth. Belum diterapkan.
+   daftar file dan syarat pensiun OAuth. Lihat [status rilis](live-test/results.md).
 
 Panduan ini merangkum source dan keputusan yang dirujuk; bukan bukti bahwa setiap
 perubahan source sudah terpasang di production. Kontrak frozen pada `plans/`
@@ -35,7 +35,7 @@ metadata Read, format trivia, niche baru, dan penyajian hasil plugin.
 
 ## Kontrak editorial kandidat CR-062
 
-- [MCP config2 dan katalog](contracts/trivia-editorial-mcp.md): 33 tool owner OAuth,
+- [MCP config2 dan katalog](contracts/trivia-editorial-mcp.md): 33 tool saat CR-062,
   schema Page/context/plan/post, diagnostics dan inventaris gate.
 - [Page/resolver](contracts/trivia-page-editorial-profiles.md),
   [renderer](contracts/trivia-render-config2.md),

@@ -1,0 +1,30 @@
+name: Hosted MCP unauthenticated denial
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  denial:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify key challenge without credentials or business calls
+        shell: bash
+        env:
+          MCP_RESOURCE: https://xjonnilnypchtxogtopb.supabase.co/functions/v1/mcp
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          code="$(curl -sS --max-time 20 -o "$work/body" -D "$work/headers" -w '%{http_code}' \
+            -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$MCP_RESOURCE")"
+          test "$code" = 401
+          grep -Eiq '^www-authenticate: *Bearer[[:space:]]*$' "$work/headers"
+          jq -e '.error == "authentication_required" and (has("result") | not)' "$work/body" >/dev/null
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$MCP_RESOURCE/oauth-protected-resource")" = 404

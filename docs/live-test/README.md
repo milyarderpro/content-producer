@@ -1,4 +1,13 @@
 # Live Test & Fix — workflow aktif Content Producer
+## CR-064 · Kandidat akhir API key
+
+Uji manual Hermes dilakukan pemilik sesudah deployment online terverifikasi.
+Periksa 33 nama tool, profil, workspace dan daftar Page dengan key baca.
+Ulangi pemeriksaan HTTPS independen dan penolakan akses lama secara terpisah.
+Muse dilewati sesuai keputusan pemilik. Prosedur plugin dan OAuth lama
+dipertahankan sebagai riwayat.
+
+## Riwayat prosedur plugin
 
 **Berlaku mulai:** 21 Oktober 2026 · **Cakupan:** pengujian langsung plugin PRIVATE Content Producer melalui owner OAuth `mcpku2`, remediasi, dan retest. Versi `0.2.3` dan hasil [Issue #29](https://github.com/milyarderpro/content-producer/issues/29) adalah bukti historis, bukan versi live saat ini. Kandidat source cutover v2 memakai 31 tool; bukti deployment dipisahkan di [operations](../operations.md). **Kampanye historis:** [Issue #25](https://github.com/milyarderpro/content-producer/issues/25). **Masalah awal:** [Issue #26](https://github.com/milyarderpro/content-producer/issues/26).
 

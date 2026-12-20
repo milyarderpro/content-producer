@@ -7,7 +7,7 @@ Pemilik ingin menghubungkan Hermes dan Muse cukup dengan URL dan satu API Key pe
 ## What Changes
 
 - Sediakan API Key yang diterbitkan, dirotasi dan dicabut secara terpisah oleh pemilik. Pertahankan owner dan workspace yang ada.
-- **BREAKING** Setelah verifikasi kedua client, semua operasi MCP memerlukan Bearer API Key. Hentikan OAuth untuk MCP, katalog anonim, login lewat respons HTTP 200, metadata khusus OpenAI, akses pilot dan jalur RPC langsung yang bisa melewati pemeriksaan key.
+- **BREAKING** Setelah satu agent eksternal (Hermes) dan satu client HTTPS independen lulus uji baca online, semua operasi MCP memerlukan Bearer API Key. Hentikan OAuth untuk MCP, katalog anonim, login lewat respons HTTP 200, metadata khusus OpenAI, akses pilot dan jalur RPC langsung yang bisa melewati pemeriksaan key.
 - Pertahankan kontrak bisnis 33 tool, kontrol penulisan, audit, RLS dan penolakan lima nama v1. Gunakan bukti koneksi langsung untuk rilis MCP.
 - Pensiunkan hanya komponen login dan probe yang terbukti tidak lagi dipakai. Tidak mengembangkan plugin, skill, profil agent, konten atau tool baru.
 

@@ -63,7 +63,6 @@ const archiveOutput = envelope(
     replayed: z.boolean(),
   }),
 );
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 const annotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 
 export const POST_PUBLICATION_TOOL_NAMES = ['mark_post_posted', 'archive_post'] as const;
@@ -80,7 +79,6 @@ export function registerPostPublicationTools(server: McpServer, context?: Reques
       inputSchema: publicationInput,
       outputSchema: publicationOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -110,7 +108,6 @@ export function registerPostPublicationTools(server: McpServer, context?: Reques
       inputSchema: archiveInput,
       outputSchema: archiveOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

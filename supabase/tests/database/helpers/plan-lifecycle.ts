@@ -93,12 +93,14 @@ export function sql(sqlText: string): string {
 export function row<T = Record<string, unknown>>(query: string): T {
   return JSON.parse(sql(`select to_jsonb(q) from (${query}) q;`)) as T;
 }
+// Business fixtures run at the dispatcher's privilege level. Direct JWT denial
+// and binding a key to its owner are exercised by mcp-rpc-access.test.ts.
 export function callerStatement(
   owner: string,
   expression: string,
   client: string = randomUUID(),
 ): string {
-  return `set local role authenticated;
+  return `set local role cp_mcp_guard;
     do $context$ begin perform set_config('request.jwt.claims',
       ${quote(JSON.stringify({ sub: owner, role: 'authenticated', client_id: client }))},true); end $context$;
     select jsonb_build_object('__rpc_result',${expression});`;
@@ -118,7 +120,7 @@ export function rpc(f: Fixture, expression: string, owner = f.owner, client?: st
 }
 export function rpcClaims(expression: string, claims: unknown): Response {
   const responses = parseResponses(
-    sql(`begin; set local role authenticated;
+    sql(`begin; set local role cp_mcp_guard;
     do $context$ begin perform set_config('request.jwt.claims',${quote(typeof claims === 'string' ? claims : JSON.stringify(claims))},true); end $context$;
     select jsonb_build_object('__rpc_result',${expression}); commit;`),
   );

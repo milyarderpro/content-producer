@@ -1,15 +1,14 @@
 # Kontrak dan pemakaian tool MCP
 
-## Kandidat source config2 — CR-062 (13 November 2026)
+## Katalog CR-064 dengan config2
 
-Registry owner OAuth kandidat memuat **33 tool: 12 Read dan 21 Write**.
+Registry MCP memuat **33 tool: 12 Read dan 21 Write**.
 Dua tambahan ialah `get_trivia_editorial_catalog` dan
 `update_trivia_editorial_catalog`; keduanya request1. Create/update Page dan
 plan/context menerima config1/2, sementara save/revise tetap content2 dengan
 snapshot3 untuk config2. Goal null, key dinamis, CTA multiline/placement dan
 hingga 12 fakta mengikuti [kontrak MCP editorial](contracts/trivia-editorial-mcp.md).
-Lima nama v1 tetap absen/ditolak. `fixed-pilot` tetap rollback 31 tool sebelumnya;
-kedua tool katalog memerlukan owner OAuth, tanpa grant caller baru.
+Lima nama v1 tetap absen/ditolak. Akses baca dan tulis mengikuti profil API key.
 
 Kontrak SQL rinci: [katalog](contracts/trivia-editorial-catalog.md),
 [Page](contracts/trivia-page-editorial-profiles.md),
@@ -108,13 +107,13 @@ Jika kontrak frozen, keputusan, dan kode berbeda, laporkan perbedaannya; kode
 menjelaskan perilaku saat ini tetapi bukan izin mengubah kontrak tanpa keputusan.
 
 **Catatan penting:** override No-auth CR-032 di bagian awal inventory lama adalah
-sejarah. Default owner OAuth dipulihkan oleh
+sejarah. Riwayat owner OAuth ada di
 [CR-042](decisions/2026-10-20-phase-10-oauth-route-and-mode.md).
 Jangan menyalin override lama sebagai konfigurasi koneksi baru.
 
 ## 2. Konvensi bersama dan pengecualian bootstrap
 
-Pada jalur owner OAuth:
+Pada jalur API key berlaku aturan berikut.
 
 - Identitas berasal dari token tervalidasi dan pemeriksaan workspace aktif.
   `workspace_public_id` memilih scope yang harus cocok, bukan bukti kepemilikan.
@@ -129,12 +128,12 @@ Pada jalur owner OAuth:
 
 ### Dua pengecualian yang perlu diingat
 
-**`get_account_profile`** menerima `{}`. Hasil sukses OAuth di
+**`get_account_profile`** menerima `{}`. Hasil sukses di
 `structuredContent` langsung berbentuk profile: `id` dan field display opsional
 `name`/`nickname`, bukan envelope `response_schema_version/data`.
-Profile ini tidak memberikan `workspace_public_id` pada jalur OAuth.
+Profile ini tidak memberikan `workspace_public_id` pada jalur API key.
 
-**`get_workspace_context`** dapat menerima `{}` pada jalur OAuth. Server mengisi
+**`get_workspace_context`** dapat menerima `{}` pada jalur API key. Server mengisi
 request version default dan menggunakan workspace owner yang sudah diselesaikan
 di context. Ambil `data.workspace.public_id` dari hasilnya untuk operasi berikutnya.
 Jika workspace dikirim eksplisit, nilainya tetap harus sesuai owner.
@@ -196,7 +195,7 @@ test di `supabase/tests/database/`.
 | 4, 5, 7, 8, 9 | [page_plan.ts](../supabase/functions/mcp/page_plan.ts)                 |
 | 10–12         | [plan_claim.ts](../supabase/functions/mcp/plan_claim.ts)               |
 | 13–15         | [plan_recovery.ts](../supabase/functions/mcp/plan_recovery.ts)         |
-| 16–18         | [trivia_fact.ts](../supabase/functions/mcp/trivia_fact.ts)             |
+| 16–18         | [trivia_v2.ts](../supabase/functions/mcp/trivia_v2.ts) untuk dedup v2, baris v1 historis             |
 | 19–20         | [trivia_correction.ts](../supabase/functions/mcp/trivia_correction.ts) |
 | 21–23         | [post_base.ts](../supabase/functions/mcp/post_base.ts)                 |
 | 24–25         | [post_edit.ts](../supabase/functions/mcp/post_edit.ts)                 |
@@ -244,8 +243,7 @@ mengidentifikasi akar masalah; lihat reproduksi dan bukti terisolasi.
 
 ## 5. Kontrak kandidat dan bukti trivia
 
-Definisi bersama `candidate` berada di `trivia_fact.ts` dan dipakai pula oleh
-successor correction. Field pentingnya:
+Untuk input aktif ikuti `factV2` dan schema dedup di `trivia_v2.ts`. Daftar berikut menjelaskan kandidat v1 historis.
 
 - `candidate_key`, `claim_text`, `subject_key`, `relation_key`, `object_key`;
 - `numbers`: setiap entri memiliki string numerik `value`, `unit` yang boleh
@@ -337,7 +335,7 @@ memerlukan persetujuan harus ditinjau sesuai konteks pemilik.
 
 | Error / keadaan                                                       | Tindakan yang benar                                                                 |
 | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `AUTH_REQUIRED`, challenge OAuth                                      | Perbaiki/relink koneksi melalui host; jangan meminta token atau password di payload |
+| `AUTH_REQUIRED`, challenge Bearer                                      | Periksa konfigurasi key melalui host; jangan meminta token atau password di payload |
 | `OWNER_ACCESS_REQUIRED`, `FORBIDDEN`                                  | Hentikan akses; jangan mencoba scope owner lain                                     |
 | `VALIDATION_FAILED`, error schema MCP                                 | Cocokkan field dan enum; bedakan penolakan MCP dari penolakan RPC                   |
 | `OPERATION_KEY_REUSED`                                                | Periksa maksud/payload asli; key baru hanya untuk operasi baru yang jelas           |
@@ -354,7 +352,7 @@ diizinkan; jangan menyalinnya ke copy publik, log, Issue, atau catatan dokumenta
 `readOnlyHint`/`destructiveHint` membantu host memahami operasi, tetapi tidak
 menggantikan pemeriksaan identitas, izin owner, atau aturan database.
 
-## Akses Bearer CR-064 selama transisi
+## Akses Bearer CR-064
 
 Client key mengirim satu header Authorization Bearer sejak initialize dan
 setiap request berikutnya. Gunakan HTTPS kecuali loopback uji. Profil read
@@ -363,4 +361,4 @@ Gunakan get_account_profile dan get_workspace_context dengan objek kosong.
 Jalur key tidak memerlukan openai/profile. Key tidak sah mendapat 401, akses
 ditolak 403, percobaan gagal berlebih 429 dengan Retry-After, gangguan
 verifikasi 503. Jika respons tulis hilang, rekonsiliasi sebelum replay.
-Koneksi OAuth lama tetap ada sampai kedua uji manual selesai.
+Kandidat akhir menolak JWT dan akses anonim sejak initialize.

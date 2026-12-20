@@ -970,7 +970,7 @@ describe('CR-062 editorial snapshot3 post workflow', () => {
     const result = row<{ writers: number; arity: boolean; api: number; helpers: number; private: boolean }>(`select
       (select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api' and p.proname in ('save_post_v2','revise_post_v2')) writers,
       (select bool_and(p.pronargs=18 and p.prosecdef and r.rolname='content_producer_api_owner'
-        and has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute'))
+        and has_function_privilege('cp_mcp_guard',p.oid,'execute') and not has_function_privilege('authenticated',p.oid,'execute') and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute'))
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace join pg_roles r on r.oid=p.proowner where n.nspname='api' and p.proname in ('save_post_v2','revise_post_v2')) arity,
       (select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api') api,
       count(*)::integer helpers, bool_and(not p.prosecdef and r.rolname='content_producer_api_owner' and p.proconfig=array['search_path=""']

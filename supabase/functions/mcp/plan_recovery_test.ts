@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -11,11 +12,9 @@ const stamp = '2026-10-13T12:00:00Z';
 const context: RequestContext = {
   requestId: '6.6-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'original-user-jwt-fixture',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const common = {
   request_schema_version: 1,
@@ -109,8 +108,8 @@ Deno.test('6.6 recovery schemas and destructive cancellation metadata survive 6.
   assert(MCP_TOOL_COUNT === 33 && tools.length === 33, 'exact 33 tools');
   for (const name of PLAN_RECOVERY_TOOL_NAMES) {
     const tool = tools.find((t: { name: string }) => t.name === name);
-    assert(tool && tool._meta.securitySchemes[0].type === 'oauth2', 'OAuth');
-    assert(tool._meta.securitySchemes[0].scopes.join(' ') === 'openid email', 'scopes');
+    assert(tool && !tool._meta?.securitySchemes, 'host metadata');
+
     assert(
       tool.annotations.readOnlyHint === false && tool.annotations.openWorldHint === false,
       'write annotations',
@@ -120,25 +119,25 @@ Deno.test('6.6 recovery schemas and destructive cancellation metadata survive 6.
       'cancel destructive',
     );
     assert(
-      tool.inputSchema.additionalProperties === false && !Object.hasOwn(tool, 'outputSchema'),
-      'input closed and optional output omitted',
+      tool.inputSchema.additionalProperties === false && Object.hasOwn(tool, 'outputSchema'),
+      'input closed and output required',
     );
-    assert(!Object.hasOwn(tool._meta, 'openai/profile'), 'profile metadata');
+    assert(!Object.hasOwn(tool._meta ?? {}, 'openai/profile'), 'profile metadata');
   }
 });
 
 Deno.test(
-  '6.6 public MCP forwards original JWT, operation key, distinct retry/replacement and explicit cancellation',
+  '6.6 public MCP forwards no forwarded credentials, operation key, distinct retry/replacement and explicit cancellation',
   async () => {
     const original = globalThis.fetch;
     const calls: Array<{ name: string; params: Record<string, unknown> }> = [];
     globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
       const name = String(input).split('/').pop()!;
       const headers = new Headers(init?.headers);
-      assert(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'original JWT');
+      assert(headers.get('Authorization') === null, 'no forwarded credentials');
       assert(
         headers.get('Content-Profile') === 'api' &&
-          headers.get('apikey') === context.publishableKey,
+          headers.get('apikey') === null,
         'api / public key',
       );
       const params = JSON.parse(String(init?.body));

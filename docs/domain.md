@@ -107,11 +107,11 @@ Aturan binding tersebut dijelaskan pada
 
 1. **`system_checks`:** pemeriksaan deterministik server, seperti bentuk payload,
    renderer, budget teks, sumber, freshness, reservasi, dan konsistensi relasi.
-2. **`editorial_checks`:** penilaian ChatGPT mengenai makna, dukungan sumber,
+2. **`editorial_checks`:** penilaian agen AI mengenai makna, dukungan sumber,
    keselamatan, gaya bahasa, dan kecocokan kumpulan fakta. Input penilaian bukan
    hak untuk mengisi actor atau timestamp server.
 3. **Approval owner:** persetujuan atas konten tertentu yang sudah ditinjau.
-   Koneksi OAuth dan izin host untuk write tidak menggantikan persetujuan ini.
+   API key dan izin host untuk write tidak menggantikan persetujuan ini.
 
 `quality_status` terpisah dari status post dan dapat bernilai `pending`, `failed`,
 atau `passed`. Draft yang tersimpan belum tentu lolos kualitas.

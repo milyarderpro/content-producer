@@ -222,7 +222,6 @@ const getPlanOutput = envelope(
   }),
 );
 
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 const writeAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const updateAnnotations = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
 const readAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
@@ -246,7 +245,6 @@ export function registerPagePlanTools(server: McpServer, context?: RequestContex
       inputSchema: pageInput,
       outputSchema: createPageOutput,
       annotations: writeAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -277,7 +275,6 @@ export function registerPagePlanTools(server: McpServer, context?: RequestContex
       inputSchema: updateInput,
       outputSchema: updatePageOutput,
       annotations: updateAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -306,7 +303,6 @@ export function registerPagePlanTools(server: McpServer, context?: RequestContex
       inputSchema: listPlansInput,
       outputSchema: listPlansOutput,
       annotations: readAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -336,7 +332,6 @@ export function registerPagePlanTools(server: McpServer, context?: RequestContex
       inputSchema: createPlanInput,
       outputSchema: createPlanOutput,
       annotations: writeAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -365,7 +360,6 @@ export function registerPagePlanTools(server: McpServer, context?: RequestContex
       inputSchema: getPlanInput,
       outputSchema: getPlanOutput,
       annotations: readAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

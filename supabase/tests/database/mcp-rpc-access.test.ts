@@ -19,6 +19,25 @@ it('keeps the verified owner, account, workspace and key bound under RLS', () =>
       workspace: f.workspace,
       profile: 'read',
     });
+    // Even valid, unexpired owner claims no longer authorize direct SQL calls.
+    for (const role of ['anon', 'authenticated', 'service_role', 'cp_mcp_edge']) {
+      expect(sql(`select count(*) from pg_proc where pronamespace='api'::regnamespace
+        and has_function_privilege('${role}',oid,'execute')`)).toBe('0');
+      sql(`begin; set local role ${role};
+        do $$ begin
+          perform set_config('request.jwt.claims',jsonb_build_object('sub','${f.owner}',
+            'role','authenticated','client_id','${randomUUID()}','exp',extract(epoch from now())+3600)::text,true);
+          perform api.get_account_profile(1);
+          raise exception 'UNEXPECTED_DIRECT_ACCESS';
+        exception when insufficient_privilege then null; end $$; rollback;`);
+    }
+    expect(() => sql(`begin; set local role cp_mcp_edge;
+      select internal.mcp_dispatch_v1(null,'${f.owner}','get_account_profile','{}'); rollback;`))
+      .toThrow('AUTH_REQUIRED');
+    const profile = sql(`begin; set local role cp_mcp_edge;
+      select internal.mcp_dispatch_v1(decode('${digest}','hex'),'${f.owner}',
+        'get_account_profile','{"p_request_schema_version":1}'); rollback;`);
+    expect(profile).toContain(f.owner);
     expect(() => verify(f.other)).toThrow('OWNER_ACCESS_REQUIRED');
     expect(() => verify(f.owner, '00')).toThrow('AUTH_REQUIRED');
     for (const q of [

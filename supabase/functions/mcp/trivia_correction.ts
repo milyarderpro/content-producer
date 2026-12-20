@@ -65,7 +65,6 @@ const correctOutput = z.strictObject({
     replayed: z.boolean(),
   }),
 });
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 export const TRIVIA_CORRECTION_TOOL_NAMES = [
   'trivia_reverify_fact', 'trivia_correct_fact',
 ] as const;
@@ -78,7 +77,6 @@ export function registerTriviaCorrectionTools(server: McpServer, context?: Reque
     inputSchema: reverifyInput,
     outputSchema: reverifyOutput,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    _meta: { securitySchemes },
   }, (args) => invoke('trivia_reverify_fact', context,
     Object.fromEntries(Object.entries(args).map(([key, value]) => ['p_' + key, value])),
     reverifyOutput));
@@ -88,7 +86,6 @@ export function registerTriviaCorrectionTools(server: McpServer, context?: Reque
     inputSchema: correctInput,
     outputSchema: correctOutput,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-    _meta: { securitySchemes },
   }, (args) => invoke('trivia_correct_fact', context,
     Object.fromEntries(Object.entries(args).map(([key, value]) => ['p_' + key, value])),
     correctOutput));

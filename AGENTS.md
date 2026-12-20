@@ -32,7 +32,7 @@ live terkini hanya dari manifest atau HEAD lokal.
 
 Untuk pengujian langsung/remediasi gunakan [Live Test & Fix](docs/live-test/README.md),
 [matriks live historis/cakupan v2](docs/live-test/test-matrix.md), dan [hasil](docs/live-test/results.md):
-prompt → pemilik menguji di chat baru dengan plugin PRIVATE/owner OAuth `mcpku2`
+prompt → pemilik menguji di sesi agen baru dengan API key sesuai izin
 → hasil disanitasi → verdict → Issue per defect → PR fokus + Actions → retest
 pada runtime yang terverifikasi. Perbaikan tetap membutuhkan Issue/PR/Actions.
 
@@ -92,17 +92,16 @@ chat**, bukan melarang pemicu gate yang sudah diizinkan.
   [CR-052](docs/decisions/2026-10-29-cr-052-full-backend-gate-equivalence.md)
   **Actions manual exact-SHA** dengan committed config dan aggregate PASS.
 - **Full gate G4 setelah merge:** dua Supabase stack terisolasi dengan **satu clean
-  reset per shard**, source/frontend PASS, **15+18 = 33 file/132 kasus database**
-  tanpa skip; MCP **17 file/114 kasus** dan authenticated Inspector **31 valid/31 invalid, lima nama
-  v1 absen/ditolak + owner denial** untuk kandidat CR-059 tepat sekali pada shard 1.
-  Angka 15 file/82 kasus MCP dan 33 valid/33 invalid adalah bukti run historis
-  sebelum cutover, bukan target yang boleh dipaksakan ke katalog baru. Kedua shard wajib PASS
+  reset per shard**, source/frontend PASS, **17+18 = 35 file/242 kasus database**
+  tanpa skip. Jalankan MCP **20 file/138 kasus** dan Inspector **33 valid/33 invalid,
+  lima nama v1 absen/ditolak + owner denial** sekali di shard 1 untuk CR-064.
+  Kedua shard wajib PASS
   migration names/history, DB lint, **local security advisors terpisah**, audit
   katalog/grant/ACL/RLS/fixture sebelum/sesudah/akhir, dan cleanup; periksa
   kesamaan SHA/hash/report serta **aggregate PASS**. Tidak ada required status
   context otomatis: operator harus memeriksa URL run pada exact SHA.
 - **Full gate legacy sebelum merge atau saat rollback:** satu clean reset di
-  stack legacy, focused OAuth/owner dan authenticated Inspector sebelum
+  stack legacy, focused key/owner dan authenticated Inspector sebelum
   `pnpm run test-all`, dengan history, lint, audit dan denial tetap diwajibkan.
   Workflow legacy dan `test-all` tidak dihapus; jangan jadikan urutan satu-stack
   ini persyaratan tunggal rilis **setelah** CR-052 efektif.
@@ -119,11 +118,10 @@ chat**, bukan melarang pemicu gate yang sudah diizinkan.
 
 - MCP tetap tipis; aturan domain berada di core/niche yang sesuai, terutama
   RPC/helper SQL sekarang. Jangan menambah business SQL ke handler MCP.
-- Pertahankan default owner OAuth, scope workspace, RLS, dan penutupan grant
-  langsung `anon` ke business RPC/tabel/sequence/helper.
-- `fixed-pilot` hanya rollback server-side eksplisit. Grant MAN-02/03/04 yang
-  default-absent hanya untuk mode itu; jalur owner OAuth tidak menggunakannya.
-  Jangan mengaktifkan rollback atau meminta grant pilot untuk memudahkan tes OAuth.
+- Pertahankan API key, verifikasi owner, scope workspace dan RLS sesuai CR-064.
+  Akses bisnis lewat dispatcher privat. Jangan buka grant langsung ke caller
+  Data API atau mengaktifkan kembali pilot. Bukti OAuth/MAN lama tetap historis.
+  Pertahankan layanan Auth bersama sampai pemakainya teridentifikasi.
 - Semua perubahan data owner production bermakna. Write membutuhkan scope izin
   yang tepat atas aksi, objek, dan payload; gunakan fixture terisolasi untuk
   pengujian positif yang irreversible. Izin cleanup bukan izin merge/deploy/mutasi.

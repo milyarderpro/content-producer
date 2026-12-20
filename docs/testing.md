@@ -18,7 +18,7 @@ lokal dan **belum bagian dari commit baseline tersebut**; ini bukan status kini.
 workflow G4 **sudah efektif** sebagai gate rilis manual pada exact final SHA `main`.
 Daftar command di sini bukan catatan bahwa seluruh suite dijalankan pada cleanup.
 
-## Transisi API key CR-064 · 19 Desember 2026
+## Kandidat akhir API key CR-064 · 20 Desember 2026
 
 Target G4 sekarang mencakup **35 file dan 242 kasus database**. Shard 1
 menjalankan 17 file dengan 162 kasus termasuk kedua suite key. Shard 2
@@ -26,16 +26,16 @@ menjalankan 18 file dengan 80 kasus termasuk pemeriksaan hak akses SEC.
 Hanya shard 1 yang menjalankan 20 file MCP dengan 138 kasus dan
 `pnpm exec tsx scripts/phase-6-13.ts --v2-inspector`. Gunakan stack lokal
 terisolasi yang kosong. Inspector membuat login sementara dan key uji,
-memeriksa OAuth selama transisi, menguji API key melalui HTTP, lalu menghapus
+memeriksa penolakan JWT, menguji API key melalui HTTP, lalu menghapus
 login dan data uji. Jangan berikan key asli ke pengujian ini.
 
 [Catatan lokal CR-064](decisions/2026-12-19-cr-064-mcp-api-key-access.md)
-membedakan pemeriksaan lokal, G4 dan hasil LIVE. Periksa 98 migration, 20
+membedakan pemeriksaan lokal, G4 dan hasil LIVE. Periksa 99 migration, 20
 tabel RLS, grant fungsi privat dan 33 RPC. Uji kontrol negatif dengan
 `pnpm exec tsx scripts/trivia-v2-catalog-controls.ts` hanya di fixture kosong.
 Audit sebelum dan sesudah harus lulus. Tiap perubahan uji harus terdeteksi dan
-dibatalkan. Setelah rilis transisi berizin, pemilik menguji Hermes dan Muse
-masing-masing dengan key baca terpisah. Catat hasil tanpa key atau header.
+dibatalkan. Setelah rilis final berizin, uji Hermes dan satu client HTTPS
+independen dengan key baca. Muse SKIPPED atas keputusan pemilik. Catat hasil tanpa key atau header.
 
 ## Riwayat CR-062 · 13 November 2026
 
@@ -137,10 +137,7 @@ source + dua shard database + aggregate PASS, bukan dari eksekusi
 suite wajib fail-closed. Ketiga run exact-SHA Actions PASS 9m41s,
 9m43s, dan 9m50s pada `a64a55e…`.
 
-`test:mcp` tidak mencakup `mcp-probe/handler_test.ts`. Jika probe diubah, pilih
-test-nya secara eksplisit dan tinjau workflow terkait. Test keberadaan runtime
-Deno lama di `_shared/` sudah dipensiunkan; pin dan 15 file suite MCP tetap ada.
-Jangan mengklaim semua test Edge lulus hanya dari command `test:mcp`.
+Jalankan juga pemeriksaan HTTP pada host loopback untuk memastikan akses anonim ditolak.
 
 Output opsional test CR-016 (`CR016_EVIDENCE_RUN=A/B`) disimpan di
 `artifacts/cr016/` melalui `scripts/evidence-output.ts`. Snapshot performa historis
@@ -209,7 +206,7 @@ dari sekitar 333 detik (Actions sebelumnya) menjadi 49 detik (test fokus);
 angka ini tetap hasil test fokus historis, bukan durasi full gate G4.
 
 **Gate historis sebelum merge PR #105 (kini legacy/rollback CR-020/044):** satu stack lokal
-terisolasi dengan satu clean reset, focused OAuth/owner, audit awal,
+terisolasi dengan satu clean reset, focused key/owner, audit awal,
 authenticated Inspector, audit sesudah Inspector, lalu `pnpm run test-all`
 termasuk suite database; lanjutkan migration history, DB lint, final catalog
 ACL/RLS/fixture audit, whitespace, cleanup dan evidence teredaksi. Urutan
@@ -250,10 +247,10 @@ fokus untuk paket/MCP dan manual card yang terdampak sesuai scope perubahan.
 
 | Workflow                                                                      | Peran                                                                                                                                                   |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [ci.yml](../.github/workflows/ci.yml)                                         | PR/push ke main kecuali perubahan khusus `external/**`, serta manual: whitespace sistem, check source/frontend, MCP/probe/paket sesuai dependency; tanpa database/reset/hosted request |
+| [ci.yml](../.github/workflows/ci.yml)                                         | PR/push ke main kecuali perubahan khusus `external/**`, serta manual: whitespace sistem, check source/frontend, MCP/paket sesuai dependency; tanpa database/reset/hosted request |
 | [backend-gate-candidate.yml](../.github/workflows/backend-gate-candidate.yml) | **G4 release gate manual exact-SHA setelah merge PR #105**: source + dua shard terisolasi + aggregate PASS, dengan committed config; **tidak otomatis** |
 | [backend-technical-gate.yml](../.github/workflows/backend-technical-gate.yml) | Full legacy CR-020/044 manual exact-SHA: **rollback sekarang**, gate historis sebelum merge; satu stack + `test-all`                                    |
-| [hosted-oauth-probe.yml](../.github/workflows/hosted-oauth-probe.yml)         | Probe hosted manual pada main: metadata publik dan challenge tanpa token; tanpa business tools/call                                                     |
+| [hosted-mcp-denial.yml](../.github/workflows/hosted-mcp-denial.yml) | Manual pada main setelah rilis akhir. Periksa 401 dan 404 tanpa kredensial atau operasi bisnis. |
 
 Task 6 memeriksa GitHub sebagai admin pada 25 Oktober 2026: branch protection
 `main` mengembalikan `Branch not protected`, daftar ruleset dan rules untuk branch

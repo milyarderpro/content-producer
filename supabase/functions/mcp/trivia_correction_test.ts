@@ -1,5 +1,6 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
-import { expandCatalogSchema } from './catalog_schema.ts';
+import { expandCatalogSchema } from './fixtures/catalog_schema.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
 import { TRIVIA_CORRECTION_TOOL_NAMES } from './trivia_correction.ts';
@@ -12,11 +13,9 @@ const stamp = '2026-10-14T12:00:00.123456Z';
 const context: RequestContext = {
   requestId: '6.8-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'original-jwt',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const candidate = {
   position: 1,
@@ -103,14 +102,14 @@ Deno.test('6.9 correction schemas remain closed among 33 authenticated tools', a
   check(MCP_TOOL_COUNT === 33 && tools.length === 33, 'EXACT_36_TOOLS');
   for (const name of TRIVIA_CORRECTION_TOOL_NAMES) {
     const tool = tools.find((x: { name: string }) => x.name === name);
-    check(tool && tool._meta.securitySchemes[0].type === 'oauth2', 'OAUTH_REQUIRED');
-    check(tool._meta.securitySchemes[0].scopes.join(' ') === 'openid email', 'OAUTH_SCOPES');
+    check(tool && !tool._meta?.securitySchemes, 'host metadata');
+
     check(tool.annotations.readOnlyHint === false, 'WRITE_ONLY');
     check(tool.annotations.destructiveHint === true, 'CORRECTION_DESTRUCTIVE');
     check(tool.annotations.openWorldHint === false, 'CLOSED_WORLD');
     check(tool.inputSchema.additionalProperties === false, 'CLOSED_INPUT');
-    check(!Object.hasOwn(tool, 'outputSchema'), 'OPTIONAL_OUTPUT_OMITTED');
-    check(!Object.hasOwn(tool._meta, 'openai/profile'), 'NO_PROFILE_METADATA');
+    check(Object.hasOwn(tool, 'outputSchema'), 'OUTPUT_SCHEMA_REQUIRED');
+    check(!Object.hasOwn(tool._meta ?? {}, 'openai/profile'), 'NO_PROFILE_METADATA');
     if (name === 'trivia_correct_fact') {
       const schema = expandCatalogSchema(tool.inputSchema) as typeof tool.inputSchema;
       check(!JSON.stringify(schema).includes('relation_key'), 'V1_ONTOLOGY_RETIRED');
@@ -118,16 +117,16 @@ Deno.test('6.9 correction schemas remain closed among 33 authenticated tools', a
   }
 });
 Deno.test(
-  '6.8 public MCP forwards exact CAS, evidence, successor and unmodified user JWT',
+  '6.8 public MCP forwards exact CAS, evidence, successor and no forwarded credentials',
   async () => {
     const original = globalThis.fetch;
     const seen: Array<{ name: string; args: Record<string, unknown> }> = [];
     globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
       const name = String(input).split('/').pop()!;
       const headers = new Headers(init?.headers);
-      check(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'ORIGINAL_JWT');
+      check(headers.get('Authorization') === null, 'NO_JWT');
       check(headers.get('Content-Profile') === 'api', 'PUBLIC_SCHEMA');
-      check(headers.get('apikey') === context.publishableKey, 'PUBLIC_API_KEY');
+      check(headers.get('apikey') === null, 'PUBLIC_API_KEY');
       seen.push({ name, args: JSON.parse(String(init?.body)) });
       return Promise.resolve(Response.json({ response_schema_version: 2, data: outputs[name] }));
     }) as typeof fetch;

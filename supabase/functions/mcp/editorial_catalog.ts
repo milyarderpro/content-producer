@@ -88,8 +88,7 @@ export const EDITORIAL_CATALOG_TOOL_NAMES = [
   'update_trivia_editorial_catalog',
 ] as const;
 export function registerEditorialCatalogTools(server: McpServer, context?: RequestContext): void {
-  if (!context || context.pilotMode === true) return;
-  const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
+  if (!context) return;
   server.registerTool(
     'get_trivia_editorial_catalog',
     {
@@ -99,7 +98,6 @@ export function registerEditorialCatalogTools(server: McpServer, context?: Reque
       inputSchema: readInput,
       outputSchema: readOutput,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -118,7 +116,6 @@ export function registerEditorialCatalogTools(server: McpServer, context?: Reque
       inputSchema: writeInput,
       outputSchema: writeOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

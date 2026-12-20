@@ -166,7 +166,7 @@ function rpc(owner: string, expression: string, clientId = 'phase52-read-client'
   const rows = queryRows(`
     with setup as materialized (
       select
-        set_config('role', 'authenticated', true),
+        set_config('role', 'cp_mcp_guard', true),
         set_config(
           'request.jwt.claims',
           json_build_object(
@@ -431,7 +431,7 @@ function businessState(workspacePublicId: string): JsonRecord {
 }
 
 describe('Phase 5.2 owner-scoped read projections', () => {
-  it('exposes the CR-062 33 authenticated owner RPC signatures with narrow catalog privileges', () => {
+  it('restricts the 33 owner RPC signatures to the guard with narrow catalog privileges', () => {
     const catalog = querySingleRow(`
       with api_functions as (
         select procedure.oid, procedure.proname
@@ -488,7 +488,7 @@ describe('Phase 5.2 owner-scoped read projections', () => {
       'update_page',
       'update_trivia_editorial_catalog',
     ]);
-    expect(catalog.authenticated_execute_count).toBe(33);
+    expect(catalog.authenticated_execute_count).toBe(0);
     expect(catalog.non_authenticated_execute_count).toBe(0);
     expect(catalog.caller_internal_helper_count).toBe(0);
     expect(catalog.api_owner_create).toBe(false);

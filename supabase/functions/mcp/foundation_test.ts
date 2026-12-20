@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createAuthenticatedTransport } from './transport.ts';
 import { createMcpServer } from './server.ts';
@@ -12,11 +13,9 @@ const page = '66666666-6666-4666-8666-666666666666';
 const context: RequestContext = {
   requestId: '6.3-local',
   actorUserId: owner,
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'signed-user-jwt-fixture',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-anon-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 function assert(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
@@ -232,14 +231,14 @@ async function request(method: string, params?: object) {
   return await result.text();
 }
 Deno.test(
-  '6.3 four foundation reads alongside five 6.4 tools; profile alone has metadata',
+  '6.3 four foundation reads alongside five 6.4 tools; no host metadata',
   async () => {
     const listed = await request('tools/list');
     for (const name of FOUNDATION_TOOL_NAMES) assert(listed.includes(name), 'missing ' + name);
     assert((listed.match(/"readOnlyHint":true/g) || []).length === 12, 'twelve read-only tools');
     assert((listed.match(/"openWorldHint":false/g) || []).length === 33, 'open world must be off');
-    assert(listed.split('"openai/profile":true').length === 2, 'one profile metadata');
-    assert((listed.match(/"oauth2"/g) || []).length === 66, '33 OAuth schemes with mirrors');
+    assert(!listed.includes('openai/profile'), 'host metadata');
+    assert(!listed.includes('oauth2'), 'legacy auth metadata');
     assert(listed.includes('create_page'), '6.4 tool must be present');
   },
 );
@@ -254,20 +253,9 @@ Deno.test('All registered tool input/output object schemas are closed recursivel
   assert(new Set(tools.map((tool: { name: string }) => tool.name)).size === 33, 'unique names');
   for (const tool of tools) {
     assertClosedObjects(tool.inputSchema, tool.name + '.input');
-    if (tool.name === 'get_account_profile') {
-      assertClosedObjects(tool.outputSchema, 'wire.oauth.profile.output');
-    } else {
-      assert(!Object.hasOwn(tool, 'outputSchema'), 'only profile publishes outputSchema');
-    }
-    assert(tool.securitySchemes?.[0]?.type === 'oauth2', tool.name + ' top-level OAuth');
-    assert(
-      JSON.stringify(tool.securitySchemes) === JSON.stringify(tool._meta?.securitySchemes),
-      tool.name + ' OAuth mirror mismatch',
-    );
-    assert(tool.securitySchemes[0].scopes.join(' ') === 'openid email', tool.name + ' scopes');
+    assertClosedObjects(tool.outputSchema, tool.name + '.output');
+    assert(!tool.securitySchemes && !tool._meta?.securitySchemes, 'unexpected host auth');
   }
-  // Registered output validators must remain closed even though the
-  // ChatGPT-facing OAuth catalog omits optional outputSchema metadata.
   const sdkResponse = await createMcpHandler(() => createMcpServer(context)).fetch(
     mcp('tools/list'),
   );
@@ -287,7 +275,7 @@ Deno.test('All registered tool input/output object schemas are closed recursivel
   assert(sdkProfile.outputSchema.required.includes('id'), 'top-level profile id required');
   assert(
     !Object.hasOwn(sdkProfile.outputSchema.properties, 'workspace_public_id'),
-    'workspace id must not appear in closed OAuth profile contract',
+    'workspace id must not appear in closed account profile contract',
   );
   assert(
     JSON.stringify(profile.outputSchema) === JSON.stringify(sdkProfile.outputSchema),
@@ -295,7 +283,7 @@ Deno.test('All registered tool input/output object schemas are closed recursivel
   );
   assert(
     JSON.stringify(sdkProfile.outputSchema.required) === JSON.stringify(['id']),
-    'OAuth profile requires only opaque id',
+    'account profile requires only opaque id',
   );
   assert(sdkProfile.outputSchema.properties.id.type === 'string', 'profile id schema');
 });
@@ -310,13 +298,13 @@ Deno.test('6.3 MCP calls map four tools to user-JWT, api RPC, with no mutation',
     assert(init?.method === 'POST', 'only RPC POST allowed');
     assert(url.includes('/rest/v1/rpc/'), 'must use PostgREST RPC');
     assert(
-      new Headers(init?.headers).get('Authorization') === 'Bearer ' + context.accessToken,
-      'must pass original user JWT',
+      new Headers(init?.headers).get('Authorization') === null,
+      'must not forward credentials',
     );
     assert(new Headers(init?.headers).get('Content-Profile') === 'api', 'must use api schema');
     assert(
-      new Headers(init?.headers).get('apikey') === context.publishableKey,
-      'must use publishable key, not service role',
+      new Headers(init?.headers).get('apikey') === null,
+      'must not forward an API key, not service role',
     );
     calls.push({ name, args: JSON.parse(String(init?.body)) });
     return Promise.resolve(Response.json(payloads[name]));
@@ -334,7 +322,7 @@ Deno.test('6.3 MCP calls map four tools to user-JWT, api RPC, with no mutation',
     assert(profileResult.structuredContent.nickname === 'Owner workspace', 'profile label');
     assert(
       !Object.hasOwn(profileResult.structuredContent, 'workspace_public_id'),
-      'OAuth profile must not expose nonstandard workspace_public_id',
+      'account profile must not expose nonstandard workspace_public_id',
     );
     assert(
       Object.keys(profileResult.structuredContent).every((key: string) =>
@@ -466,7 +454,7 @@ Deno.test(
       });
       assert(
         forbiddenWorkspace.includes('OWNER_ACCESS_REQUIRED'),
-        'OAuth workspace bootstrap must reject foreign workspace IDs',
+        'Key workspace bootstrap must reject foreign workspace IDs',
       );
       const unknown = await request('tools/call', {
         name: 'get_workspace_context',

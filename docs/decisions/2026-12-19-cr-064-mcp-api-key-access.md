@@ -30,8 +30,8 @@ Mengganti header saja tidak memenuhi kebutuhan ini.
   sanitasi, 33 input valid dan invalid, lima penolakan v1 serta owner denial.
 - Tiap rilis backend membutuhkan G4 manual pada SHA main yang tepat dan izin
   tersendiri. CI tidak membuktikan akses LIVE.
-- Pemilik menguji Hermes dan Muse secara manual dengan panduan asisten,
-  memakai key read berbeda. Catat versi, initialize, 33 tool, profil dan
+- Pemilik menyetujui Hermes dan satu client HTTPS independen sebagai dua
+  jalur wajib dengan key read. Muse SKIPPED atas keputusan pemilik. Catat versi, initialize, 33 tool, profil dan
   workspace tanpa rahasia. Jika salah satu belum PASS, pertahankan OAuth.
 - Sesudah perpindahan akhir, ulangi uji baca keduanya, tolak JWT dan akses
   langsung, audit pemakai bersama dan pastikan pemulihan tidak membuka akses

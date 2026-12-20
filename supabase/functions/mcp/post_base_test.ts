@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -12,11 +13,9 @@ const stamp = '2026-10-14T12:00:00Z';
 const context: RequestContext = {
   requestId: '6.9-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'original-user-jwt',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const payload = {
   schema_version: 1,
@@ -172,18 +171,18 @@ async function mcp(method: string, params?: object) {
 async function call(name: string, args: object) {
   return (await mcp('tools/call', { name, arguments: args })).result;
 }
-Deno.test('6.9: post schemas remain closed among 33 OAuth tools', async () => {
+Deno.test('6.9: post schemas remain closed among 33 key tools', async () => {
   const tools = (await mcp('tools/list')).result.tools;
   check(MCP_TOOL_COUNT === 33 && tools.length === 33, 'EXACT_36');
   for (const name of POST_BASE_TOOL_NAMES) {
     const t = tools.find((x: { name: string }) => x.name === name);
     check(t?.inputSchema.additionalProperties === false, 'CLOSED_INPUT');
-    check(!Object.hasOwn(t ?? {}, 'outputSchema'), 'OPTIONAL_OUTPUT_OMITTED');
-    check(t?._meta.securitySchemes[0].type === 'oauth2', 'OAUTH');
+    check(Object.hasOwn(t ?? {}, 'outputSchema'), 'OUTPUT_SCHEMA_REQUIRED');
+    check(t && !t._meta?.securitySchemes, 'host metadata');
     check(t.annotations.openWorldHint === false, 'NO_OPEN_WORLD');
     check(t.annotations.destructiveHint === false, 'NON_DESTRUCTIVE');
     check(t.annotations.readOnlyHint === true, 'READ_ONLY');
-    check(!Object.hasOwn(t._meta, 'openai/profile'), 'NO_PROFILE');
+    check(!Object.hasOwn(t._meta ?? {}, 'openai/profile'), 'NO_PROFILE');
   }
 });
 Deno.test(
@@ -194,8 +193,8 @@ Deno.test(
     globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
       const name = String(input).split('/').pop()!;
       const h = new Headers(init?.headers);
-      check(h.get('Authorization') === 'Bearer ' + context.accessToken, 'ORIGINAL_JWT');
-      check(h.get('apikey') === context.publishableKey, 'PUBLIC_KEY');
+      check(h.get('Authorization') === null, 'NO_JWT');
+      check(h.get('apikey') === null, 'NO_PUBLIC_KEY');
       check(h.get('Content-Profile') === 'api', 'PUBLIC_RPC');
       calls.push({ name, params: JSON.parse(String(init?.body)) });
       return Promise.resolve(Response.json({ response_schema_version: 1, data: response[name] }));

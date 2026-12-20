@@ -95,7 +95,6 @@ const failureOutput = envelope(
     replayed: z.boolean(),
   }),
 );
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 const annotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 export const PLAN_CLAIM_TOOL_NAMES = [
@@ -116,7 +115,6 @@ export function registerPlanClaimTools(server: McpServer, context?: RequestConte
       inputSchema: claimInput,
       outputSchema: claimOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -142,7 +140,6 @@ export function registerPlanClaimTools(server: McpServer, context?: RequestConte
       inputSchema: renewInput,
       outputSchema: renewOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -167,7 +164,6 @@ export function registerPlanClaimTools(server: McpServer, context?: RequestConte
       inputSchema: failureInput,
       outputSchema: failureOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

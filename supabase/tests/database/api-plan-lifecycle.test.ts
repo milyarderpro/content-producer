@@ -687,7 +687,7 @@ describe('Checkpoint 5.4 public plan lifecycle', () => {
       // Arm an actual statement timer before SELECT starts. SET LOCAL inside a
       // function records the write GUC but does not arm an already-started query.
       expect(() =>
-        sql(`begin; set statement_timeout='150ms'; set local role authenticated;
+        sql(`begin; set statement_timeout='150ms'; set local role cp_mcp_guard;
         do $$ begin perform set_config('request.jwt.claims',${json({ sub: f.owner, role: 'authenticated', client_id: randomUUID() })}::text,true); end $$;
         select ${expression}; commit;`),
       ).toThrow(/^DATABASE_BUSY$/);
@@ -1082,7 +1082,7 @@ describe('CR-062 config2 plans and sequential batch', () => {
     }>(`select
       (select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api') api,
       (select count(*)::integer from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api' and p.proname='get_page_generation_context') context,
-      (select bool_and(p.pronargs=10 and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
+      (select bool_and(p.pronargs=10 and p.prosecdef and has_function_privilege('cp_mcp_guard',p.oid,'execute') and not has_function_privilege('authenticated',p.oid,'execute')
         and not has_function_privilege('anon',p.oid,'execute') and not has_function_privilege('service_role',p.oid,'execute'))
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api' and p.proname='get_page_generation_context') arity,
       count(*)::integer helpers,bool_and(r.rolname='content_producer_api_owner' and not p.prosecdef and p.proconfig=array['search_path=""']

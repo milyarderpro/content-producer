@@ -1,5 +1,6 @@
 import { mcpTransport } from './transport.ts';
-import { handleHttpRequest } from './http.ts';
+import { createEdgeHandler } from './edge.ts';
+const handleHttpRequest = createEdgeHandler();
 import { MCP_TOOL_COUNT } from './registry.ts';
 
 function assert(condition: unknown, detail: string): asserts condition {
@@ -43,7 +44,7 @@ Deno.test('6.1 internal protocol errors are structured', async () => {
 });
 
 Deno.test(
-  '6.2 without OAuth configuration fails closed with only health and preflight',
+  '6.2 without server configuration fails closed with only health and preflight',
   async () => {
     const url = 'http://localhost/functions/v1/mcp';
     const health = await handleHttpRequest(new Request(`${url}/health`));
@@ -71,7 +72,7 @@ Deno.test(
           new Request(url, { method: 'POST', headers, body: await request.text() }),
         );
         assert(blocked.status === 503, `${method} unexpectedly passed the auth gate`);
-        assert(!blocked.headers.has('WWW-Authenticate'), 'unconfigured OAuth must fail closed');
+        assert(!blocked.headers.has('WWW-Authenticate'), 'unconfigured server must fail closed');
       }
     }
     assert((await handleHttpRequest(new Request(url))).status === 503, 'GET MCP must be closed');
