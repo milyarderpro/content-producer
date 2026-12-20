@@ -8,6 +8,12 @@ import {
   row,
   sql,
 } from '../supabase/tests/database/helpers/plan-lifecycle.js';
+import { localDatabaseContainerId } from '../supabase/tests/database/helpers/local-query.js';
+import {
+  definition,
+  privateCall,
+  publishDefinition,
+} from '../supabase/tests/database/helpers/editorial-post.js';
 import { fixture } from '../supabase/tests/database/helpers/trivia-rpc.js';
 import { cleanup, draft } from '../supabase/tests/database/helpers/trivia-v2.js';
 
@@ -28,6 +34,10 @@ const preserved = () =>
   (select jsonb_agg(to_jsonb(w) order by id) from public.workspaces w) workspaces,
   (select jsonb_agg(to_jsonb(p) order by id) from public.pages p) pages,
   (select jsonb_agg(to_jsonb(c) order by id) from public.page_niche_configs c) configs,
+  (select jsonb_agg(to_jsonb(d) order by id) from public.trivia_editorial_definitions d) definitions,
+  (select jsonb_agg(to_jsonb(c) order by workspace_id) from internal.trivia_editorial_catalog_state c) revisions,
+  (select jsonb_agg(to_jsonb(l) order by id) from internal.operation_ledger l where operation_name='update_trivia_editorial_catalog') history,
+  (select jsonb_agg(to_jsonb(k)-'key_digest' order by public_id) from internal.mcp_api_keys k) keys,
   (select jsonb_agg(to_jsonb(n) order by key) from public.niches n) niches`);
 function run(workspace: string) {
   return spawnSync(
@@ -35,7 +45,7 @@ function run(workspace: string) {
     [
       'exec',
       '-i',
-      'supabase_db_content-producer',
+      localDatabaseContainerId(),
       'psql',
       '-X',
       '-U',
@@ -56,6 +66,7 @@ function run(workspace: string) {
 }
 
 if (
+  row<{ n: number }>('select count(*) n from auth.users').n !== 0 ||
   counts().posts !== 0 ||
   row<{ n: number }>('select count(*) n from public.workspaces').n !== 0
 ) {
@@ -63,10 +74,26 @@ if (
 }
 const f = fixture();
 try {
-  const v2 = draft(f);
+  draft(f);
   const plan = createPlan(f, 1);
-  const v1 = insertPost(plan.data.items[0]!.plan_item_public_id, 'draft');
+  insertPost(plan.data.items[0]!.plan_item_public_id, 'draft');
   sql(`delete from auth.users where id='${f.other}'`);
+  privateCall(
+    f,
+    `internal.editorial_seed_profiles_v2((select id from public.workspaces where public_id='${f.workspace}'))`,
+  );
+  publishDefinition(
+    f,
+    'topic',
+    'reset_test',
+    definition(f, 'topic', 'general_trivia').payload,
+    null,
+  );
+  sql(`insert into internal.mcp_api_keys(owner_user_id,label,key_digest,access_profile,created_at,expires_at,revoked_at)
+    select '${f.owner}',state,extensions.gen_random_bytes(32),'read',now()-interval '2 days',
+      case when state='expired' then now()-interval '1 day' end,
+      case when state='revoked' then now() end
+    from unnest(array['active','expired','revoked']) as state`);
   const beforeCounts = counts();
   if (beforeCounts.v1 !== 1 || beforeCounts.v2 !== 1 || beforeCounts.facts < 1) {
     throw new Error('Mixed v1/v2 fixture was not created');
@@ -109,13 +136,13 @@ try {
   }
   if (
     row<{ n: number }>(
-      "select count(*) n from internal.operation_ledger where operation_name not in ('create_page','update_page')",
+      "select count(*) n from internal.operation_ledger where operation_name not in ('create_page','update_page','update_trivia_editorial_catalog')",
     ).n !== 0
   ) {
     throw new Error('Content operation ledger remains');
   }
   console.log(
-    `PASS mixed v1/v2 reset; changed scope rolled back; Page/config unchanged; fixture IDs ${v1} ${v2.post_public_id}`,
+    `PASS mixed v1/v2 reset; changed scope rolled back; Page/config, editorial history and three key states unchanged`,
   );
 } finally {
   cleanup(f);

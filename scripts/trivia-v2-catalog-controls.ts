@@ -9,6 +9,10 @@ await runCatalogAudit();
 const query = readFileSync('scripts/trivia-v2-catalog.sql', 'utf8');
 const pin = JSON.parse(readFileSync('scripts/trivia-v2-catalog-pin.json', 'utf8')) as CatalogPin;
 for (const [name, mutation] of [
+  ['edge bypass', 'grant execute on function internal.mcp_account_active_v1() to cp_mcp_edge;'],
+  ['guard lock removed', 'drop policy key_lock on internal.mcp_api_keys;'],
+  ['key digest exposed', 'grant select(key_digest) on internal.mcp_api_keys to content_producer_api_owner;'],
+  ['key policy removed', 'drop policy key_metadata on internal.mcp_api_keys;'],
   ['caller grant', 'grant select on public.posts to anon;'],
   ['RLS disabled', 'alter table public.posts disable row level security;'],
   ['unexpected helper', "create function internal.p7_unexpected() returns integer language sql as 'select 1';"],

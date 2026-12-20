@@ -1,8 +1,10 @@
+import { keySession, readTools, writeTools } from './rpc.ts';
 import { MCP_SERVICE_NAME, MCP_SERVICE_VERSION } from './server.ts';
 import type { RequestContext } from './auth.ts';
 import { createAuthenticatedTransport, fetchAnonymousDiscovery } from './transport.ts';
 import {
   type AuthDependencies,
+  authenticatedKeyContext,
   authenticateRequest,
   authenticateVerifiedRequest,
   AuthRejection,
@@ -51,8 +53,7 @@ function ownerDenied(): Response {
   );
 }
 function challenge(resource: string, status: number): Response {
-  const header =
-    'Bearer resource_metadata="' +
+  const header = 'Bearer resource_metadata="' +
     metadataUrl(resource) +
     '", error="insufficient_scope", error_description="Sign in to continue"';
   return jsonResponse(
@@ -76,8 +77,7 @@ async function toolCallId(request: Request): Promise<string | number | null> {
   }
 }
 function toolAuthChallenge(resource: string, id: string | number): Response {
-  const header =
-    'Bearer resource_metadata="' +
+  const header = 'Bearer resource_metadata="' +
     metadataUrl(resource) +
     '", error="insufficient_scope", error_description="Sign in to continue"';
   return jsonResponse(
@@ -115,9 +115,9 @@ function safeLog(id: string, stage: string, status: number, failure?: WorkspaceC
       status,
       ...(failure
         ? {
-            workspace_check: failure.kind,
-            ...(failure.kind === 'rpc_status' ? { rpc_status: failure.rpcStatus } : {}),
-          }
+          workspace_check: failure.kind,
+          ...(failure.kind === 'rpc_status' ? { rpc_status: failure.rpcStatus } : {}),
+        }
         : {}),
     }),
   );
@@ -146,8 +146,8 @@ export async function handleHttpRequest(
   options: HttpOptions = {},
 ): Promise<Response> {
   const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
-  const isHealth =
-    path === '/health' || path === '/mcp/health' || path === '/functions/v1/mcp/health';
+  const isHealth = path === '/health' || path === '/mcp/health' ||
+    path === '/functions/v1/mcp/health';
   const isMcp = path === '/mcp' || path === '/functions/v1/mcp';
   const isDiscovery = path.includes('oauth-protected-resource');
   if (!isHealth && !isMcp && !isDiscovery) return jsonResponse({ error: 'not_found' }, 404);
@@ -236,4 +236,74 @@ export async function handleHttpRequest(
     safeLog(id, 'auth_denied', status, error instanceof WorkspaceCheckFailure ? error : undefined);
     return status === 403 ? ownerDenied() : challenge(config.resource, status);
   }
+}
+
+// A bounded limiter per Edge isolate. Never trust client forwarding headers.
+export function keyEndpoint(open: typeof keySession = keySession) {
+  const buckets = new Map<string, { until: number; failures: number }>();
+  return async (request: Request, config: OAuthConfig, source: string): Promise<Response> => {
+    const now = Date.now();
+    if (buckets.size >= 1024) {
+      for (const [name, b] of buckets) if (b.until <= now) buckets.delete(name);
+      if (!buckets.has(source) && buckets.size >= 1024) source = 'overflow';
+    }
+    const bucket = buckets.get(source);
+    if (bucket && bucket.until > now && bucket.failures >= 10) {
+      return jsonResponse({ error: 'rate_limited' }, 429, {
+        'Retry-After': String(Math.ceil((bucket.until - now) / 1000)),
+      });
+    }
+    const reject = (status: number) => {
+      if (status === 401) {
+        if (bucket && bucket.until > now) bucket.failures++;
+        else buckets.set(source, { until: now + 60000, failures: 1 });
+        return jsonResponse({ error: 'authentication_required' }, 401, {
+          'WWW-Authenticate': 'Bearer',
+        });
+      }
+      if (status === 403) return ownerDenied();
+      return jsonResponse({ error: 'authentication_unavailable' }, 503);
+    };
+    const match = /^Bearer (cp_[A-Za-z0-9_-]{32})$/i.exec(
+      request.headers.get('Authorization') ?? '',
+    );
+    if (!match || !match[1].startsWith('cp_')) return reject(401);
+    try {
+      const session = await open(match[1], config.ownerUserId);
+      const context = await authenticatedKeyContext(
+        session,
+        config.ownerUserId,
+        crypto.randomUUID(),
+      );
+      if (request.method === 'POST') {
+        let message;
+        try {
+          message = await request.clone().json();
+        } catch {
+          return jsonResponse({ error: 'invalid_request' }, 400);
+        }
+        if (Array.isArray(message)) return jsonResponse({ error: 'invalid_request' }, 400);
+        if (message?.method === 'tools/call') {
+          const name = message.params?.name;
+          if (!readTools.has(name) && !(context.keyProfile === 'owner' && writeTools.has(name))) {
+            return reject(403);
+          }
+          const workspace = message.params?.arguments?.workspace_public_id;
+          if (typeof workspace === 'string' && workspace !== context.workspacePublicId) {
+            return reject(403);
+          }
+        }
+      }
+      const headers = new Headers(request.headers);
+      headers.delete('Authorization');
+      const response = await createAuthenticatedTransport(context).fetch(
+        new Request(request, { headers }),
+      );
+      if (context.keyRejection) return reject(context.keyRejection.status);
+      safeLog(context.requestId, 'api_key', response.status);
+      return response;
+    } catch (e) {
+      return reject(e instanceof AuthRejection ? e.status : 503);
+    }
+  };
 }

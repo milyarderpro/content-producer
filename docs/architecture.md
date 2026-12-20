@@ -242,3 +242,22 @@ menetapkan `.github/workflows/backend-gate-candidate.yml` sebagai gate rilis
 kontrol keamanan. Gate tidak otomatis diwajibkan branch protection;
 `backend-technical-gate.yml`/`pnpm run test-all` adalah legacy/rollback.
 Lihat [testing](testing.md) dan [operations](operations.md).
+
+## Jalur key CR-064 selama transisi (kandidat)
+
+```text
+Header Bearer cp_... -> Edge -> digest SHA-256 + owner dari konfigurasi
+  -> SET LOCAL ROLE cp_mcp_edge -> internal.mcp_verify_v1
+  -> profil izin + workspace aktif + ID publik key
+  -> handler MCP -> internal.mcp_dispatch_v1 -> verifikasi ulang + FOR SHARE
+  -> panggilan statis api.* -> RLS + operation_ledger.mcp_key_id
+```
+
+Fungsi verifikasi mengambil owner dari key, mencocokkannya dengan owner
+server, mengabaikan sub bawaan dan membangun klaim hanya untuk transaksi
+tersebut. Helper privat mcp_account_active_v1 hanya mengembalikan boolean
+dari auth.uid(), status blokir dan penghapusan akun. Workspace wajib aktif.
+Role guard tidak bisa membaca auth.users langsung. Lock key berlaku sampai
+transaksi selesai sehingga pencabutan berlaku untuk request berikutnya.
+Setiap pemanggilan bisnis memeriksa key lagi, tanpa cache identitas.
+Jalur JWT lama masih menggunakan PostgREST. Lihat [izin DB](../supabase/README.md).

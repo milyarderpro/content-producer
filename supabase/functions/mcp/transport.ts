@@ -189,6 +189,7 @@ export function createAuthenticatedTransport(context: RequestContext) {
   return {
     ...transport,
     fetch: async (request: Request) => {
+      if (context.keySession) return transport.fetch(request);
       const mirror = await shouldMirrorToolsList(request);
       const response = await transport.fetch(request);
       return mirror ? mirrorToolsListResponse(response, context.pilotMode === true) : response;

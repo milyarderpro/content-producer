@@ -3,13 +3,13 @@
   "baseSha": "c02c5413479cebf50f39abc10149fafca757611a",
   "cutoverEvidence": {
     "apiNames": 33,
-    "mcpCases": 132,
+    "mcpCases": 138,
     "inspectorValid": 33,
     "inspectorInvalid": 33,
     "retiredV1NamesRejected": 5,
     "ownerDenialRequired": true,
-    "databaseFiles": 33,
-    "databaseCases": 238
+    "databaseFiles": 35,
+    "databaseCases": 242
   },
   "suites": {
     "source": {
@@ -34,6 +34,10 @@
         },
         {
           "path": "tests/issue-56-dedup-recovery.test.ts",
+          "status": "mandatory"
+        },
+        {
+          "path": "tests/mcp-keys.test.ts",
           "status": "mandatory"
         },
         {
@@ -79,11 +83,19 @@
       "entrypoint": "pnpm run test:mcp",
       "files": [
         {
-          "path": "supabase/functions/mcp/diagnostics_test.ts",
+          "path": "supabase/functions/mcp/api_key_test.ts",
           "status": "mandatory"
         },
         {
           "path": "supabase/functions/mcp/auth_test.ts",
+          "status": "mandatory"
+        },
+        {
+          "path": "supabase/functions/mcp/diagnostics_test.ts",
+          "status": "mandatory"
+        },
+        {
+          "path": "supabase/functions/mcp/editorial_catalog_test.ts",
           "status": "mandatory"
         },
         {
@@ -131,6 +143,10 @@
           "status": "mandatory"
         },
         {
+          "path": "supabase/functions/mcp/rpc_test.ts",
+          "status": "mandatory"
+        },
+        {
           "path": "supabase/functions/mcp/transport_test.ts",
           "status": "mandatory"
         },
@@ -144,10 +160,6 @@
         },
         {
           "path": "supabase/functions/mcp/trivia_v2_test.ts",
-          "status": "mandatory"
-        },
-        {
-          "path": "supabase/functions/mcp/editorial_catalog_test.ts",
           "status": "mandatory"
         }
       ]
@@ -234,6 +246,14 @@
         },
         {
           "path": "supabase/tests/database/final-remediation.test.ts",
+          "status": "mandatory"
+        },
+        {
+          "path": "supabase/tests/database/mcp-api-keys.test.ts",
+          "status": "mandatory"
+        },
+        {
+          "path": "supabase/tests/database/mcp-rpc-access.test.ts",
           "status": "mandatory"
         },
         {

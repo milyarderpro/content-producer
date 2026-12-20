@@ -353,3 +353,14 @@ Token claim/reservasi hanya dipakai pada field dan hasil terstruktur yang
 diizinkan; jangan menyalinnya ke copy publik, log, Issue, atau catatan dokumentasi.
 `readOnlyHint`/`destructiveHint` membantu host memahami operasi, tetapi tidak
 menggantikan pemeriksaan identitas, izin owner, atau aturan database.
+
+## Akses Bearer CR-064 selama transisi
+
+Client key mengirim satu header Authorization Bearer sejak initialize dan
+setiap request berikutnya. Gunakan HTTPS kecuali loopback uji. Profil read
+tetap melihat 33 descriptor tetapi hanya bisa menjalankan 12 operasi baca.
+Gunakan get_account_profile dan get_workspace_context dengan objek kosong.
+Jalur key tidak memerlukan openai/profile. Key tidak sah mendapat 401, akses
+ditolak 403, percobaan gagal berlebih 429 dengan Retry-After, gangguan
+verifikasi 503. Jika respons tulis hilang, rekonsiliasi sebelum replay.
+Koneksi OAuth lama tetap ada sampai kedua uji manual selesai.

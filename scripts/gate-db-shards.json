@@ -10,6 +10,8 @@
       "supabase/tests/database/api-trivia-v2-save.test.ts",
       "supabase/tests/database/baseline.test.ts",
       "supabase/tests/database/core-primitives-and-validators.test.ts",
+      "supabase/tests/database/mcp-api-keys.test.ts",
+      "supabase/tests/database/mcp-rpc-access.test.ts",
       "supabase/tests/database/oauth-resource-audience-hook.test.ts",
       "supabase/tests/database/pages-and-page-niche-configs.test.ts",
       "supabase/tests/database/posts-and-post-metrics.test.ts",

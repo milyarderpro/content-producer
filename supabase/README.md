@@ -34,3 +34,20 @@ penghapusannya memerlukan penelusuran sendiri; bukan alasan melemahkan auth.
 
 Test database/harness dapat menulis dan membersihkan fixture. Gunakan stack lokal
 disposable; pengujian positif irreversible tidak diarahkan ke data owner production.
+
+## Izin CR-064 pada fixture lokal
+
+Pemeriksaan pg_roles, has_function_privilege dan has_any_column_privilege
+sesudah migration 20261219122000 mengonfirmasi ketiga role NOLOGIN, tanpa
+BYPASSRLS dan tanpa SELECT langsung auth.users.
+
+| Role | Akses | RPC bisnis langsung |
+| --- | --- | --- |
+| cp_key_admin | Metadata, penerbitan, pencabutan. Digest hanya saat insert. | 0 |
+| cp_mcp_edge | Hanya internal.mcp_verify_v1 dan internal.mcp_dispatch_v1. Tanpa akses kolom key atau workspace. | 0 |
+| cp_mcp_guard | Pemilik dua fungsi privat, pemanggil current_auth_uid_v1 dan mcp_account_active_v1, kolom key dan workspace terbatas RLS. UPDATE label untuk FOR SHARE ditutup WITH CHECK false. | 33 |
+
+Sediakan login server tersendiri NOINHERIT yang hanya dapat mengambil role
+cp_mcp_edge. Jangan berikan keanggotaan guard atau admin ke login ini.
+Login admin memakai cp_key_admin secara terpisah. Migration tidak membuat
+login ataupun menyimpan password. Bandingkan ACL lagi pada target sebelum rilis.

@@ -1,3 +1,4 @@
+import type { KeySession } from './rpc.ts';
 // Phase 6.2: fail-closed OAuth validation; never trust tool payload for identity.
 export interface OAuthConfig {
   resource: string;
@@ -9,6 +10,9 @@ export interface OAuthConfig {
 }
 export interface RequestContext {
   requestId: string;
+  keySession?: KeySession;
+  keyProfile?: 'read' | 'owner';
+  keyRejection?: AuthRejection;
   actorUserId: string;
   oauthClientId: string;
   workspacePublicId: string | null;
@@ -50,8 +54,9 @@ function canonicalUrl(raw: string): string {
     value.search ||
     value.hash ||
     value.pathname.endsWith('/')
-  )
+  ) {
     throw new Error('Invalid OAuth configuration');
+  }
   return value.href;
 }
 
@@ -59,11 +64,11 @@ function canonicalUrl(raw: string): string {
 // as the public protected resource. Require an explicit canonical resource.
 export function runtimeOAuthConfig(): OAuthConfig {
   const resource = Deno.env.get('MCP_RESOURCE_URL') || '';
-  const issuer =
-    Deno.env.get('MCP_ISSUER_URL') || (Deno.env.get('SUPABASE_URL') || '') + '/auth/v1';
+  const issuer = Deno.env.get('MCP_ISSUER_URL') ||
+    (Deno.env.get('SUPABASE_URL') || '') + '/auth/v1';
   const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
-  const publishableKey =
-    Deno.env.get('SUPABASE_ANON_KEY') || Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || '';
+  const publishableKey = Deno.env.get('SUPABASE_ANON_KEY') ||
+    Deno.env.get('SUPABASE_PUBLISHABLE_KEY') || '';
   const ownerUserId = Deno.env.get('MCP_OWNER_USER_ID') || '';
   if (!resource || !supabaseUrl || !publishableKey || !uuid.test(ownerUserId)) {
     throw new Error('Incomplete OAuth configuration');
@@ -81,8 +86,9 @@ function bytes(segment: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(segment)) throw new AuthRejection(401);
   const s = segment.replace(/-/g, '+').replace(/_/g, '/');
   try {
-    return Uint8Array.from(atob(s.padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) =>
-      c.charCodeAt(0),
+    return Uint8Array.from(
+      atob(s.padEnd(Math.ceil(s.length / 4) * 4, '=')),
+      (c) => c.charCodeAt(0),
     );
   } catch {
     throw new AuthRejection(401);
@@ -112,8 +118,9 @@ async function remoteKeys(url: string): Promise<JwkSet> {
     typeof result !== 'object' ||
     !('keys' in result) ||
     !Array.isArray((result as JwkSet).keys)
-  )
+  ) {
     throw Error('Bad JWKS');
+  }
   return result as JwkSet;
 }
 function validateClaims(
@@ -138,8 +145,9 @@ function validateClaims(
     !uuid.test(claims.sub) ||
     typeof claims.client_id !== 'string' ||
     !uuid.test(claims.client_id)
-  )
+  ) {
     throw new AuthRejection(401);
+  }
   return { actor: claims.sub, client: claims.client_id };
 }
 
@@ -154,8 +162,9 @@ async function verifyJwt(token: string, config: OAuthConfig, deps: AuthDependenc
     typeof header.kid !== 'string' ||
     !header.kid ||
     (header.typ !== undefined && header.typ !== 'JWT')
-  )
+  ) {
     throw new AuthRejection(401);
+  }
   let jwks: JwkSet;
   try {
     jwks = await (deps.loadKeys || remoteKeys)(config.jwksUrl);
@@ -171,10 +180,9 @@ async function verifyJwt(token: string, config: OAuthConfig, deps: AuthDependenc
   );
   if (candidates.length !== 1) throw new AuthRejection(401);
   try {
-    const algorithm =
-      header.alg === 'ES256'
-        ? { name: 'ECDSA', namedCurve: 'P-256' }
-        : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+    const algorithm = header.alg === 'ES256'
+      ? { name: 'ECDSA', namedCurve: 'P-256' }
+      : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
     const key = await crypto.subtle.importKey('jwk', candidates[0]!, algorithm, false, ['verify']);
     const verified = await crypto.subtle.verify(
       header.alg === 'ES256' ? { name: 'ECDSA', hash: 'SHA-256' } : { name: 'RSASSA-PKCS1-v1_5' },
@@ -236,7 +244,33 @@ export function authenticateVerifiedRequest(
   verifiedClaims: Record<string, unknown>,
   deps: AuthDependencies = {},
 ): Promise<RequestContext> {
-  return authorizeIdentity(request, config, deps, () =>
-    Promise.resolve(validateClaims(verifiedClaims, config, (deps.now || Date.now)() / 1000)),
+  return authorizeIdentity(
+    request,
+    config,
+    deps,
+    () => Promise.resolve(validateClaims(verifiedClaims, config, (deps.now || Date.now)() / 1000)),
   );
+}
+
+export async function authenticatedKeyContext(
+  session: KeySession,
+  owner: string,
+  requestId: string,
+): Promise<RequestContext> {
+  const identity = await session.verify();
+  if (
+    identity.owner !== owner || !uuid.test(owner) || !uuid.test(identity.workspace) ||
+    !uuid.test(identity.key_id)
+  ) throw new AuthRejection(403);
+  return {
+    requestId,
+    actorUserId: owner,
+    workspacePublicId: identity.workspace,
+    oauthClientId: identity.key_id,
+    keySession: session,
+    keyProfile: identity.profile,
+    accessToken: '',
+    supabaseUrl: 'https://invalid.example',
+    publishableKey: '',
+  };
 }

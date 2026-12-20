@@ -21,6 +21,7 @@ import {
   editorial as postEditorial,
   request as postRequest,
 } from '../supabase/tests/database/helpers/post-rpc.js';
+import { keyFixture } from './mcp-key-fixture.js';
 import { cleanup as postCleanup } from '../supabase/tests/database/helpers/trivia-v2.js';
 import {
   candidate,
@@ -146,6 +147,7 @@ const issuer = `http://127.0.0.1:${hostPort}/auth/v1`;
 const dir = mkdtempSync(join(tmpdir(), 'phase-6-batch-a-'));
 const container = `phase-6-batch-a-postgrest-${randomUUID().slice(0, 8)}`;
 let f!: ReturnType<typeof fixture>;
+let keys: ReturnType<typeof keyFixture> | undefined;
 let fixtureCreated = false;
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwks = {
@@ -200,7 +202,7 @@ async function rpcHttp(method: string, params?: object, auth = bearer) {
   });
   timings.push(performance.now() - started);
   const raw = await response.text();
-  check(!raw.includes(bearer) && !raw.includes(foreignBearer), 'BEARER_RESPONSE_LEAK');
+  check(!keys?.leaked(raw) && !raw.includes(auth) && !raw.includes(bearer) && !raw.includes(foreignBearer), 'BEARER_RESPONSE_LEAK');
   const frame = raw.split('\n').find((line) => line.startsWith('data: '));
   return { status: response.status, body: JSON.parse(frame ? frame.slice(6) : raw) };
 }
@@ -311,8 +313,14 @@ async function inspector(method: string, name?: string, input?: object, expected
     child.on('error', () => reject(new Error('INSPECTOR_PROCESS_FAILED')));
     child.on('close', (code) => resolve({ code: code ?? 1, output }));
   });
-  check(!result.output.includes(bearer), 'INSPECTOR_BEARER_LEAK');
-  const parsed = result.output.trim() ? JSON.parse(result.output) : {};
+  check(!keys?.leaked(result.output) && !result.output.includes(bearer), 'INSPECTOR_BEARER_LEAK');
+  check(!/cp_[A-Za-z0-9_-]{32}|postgres(?:ql)?:\/\/[^\s/]+@/i.test(result.output), 'INSPECTOR_PRIVATE_OUTPUT');
+  let parsed;
+  try {
+    parsed = result.output.trim() ? JSON.parse(result.output) : {};
+  } catch {
+    throw new Error('INSPECTOR_RESPONSE_INVALID');
+  }
   const rawCode = String(parsed?.result?.structuredContent?.error?.code ?? 'UNKNOWN');
   const safeCode = /^[A-Z_]{1,60}$/.test(rawCode) ? rawCode : 'UNSAFE_ERROR';
   check(
@@ -357,8 +365,9 @@ try {
   );
   f = fixture();
   fixtureCreated = true;
-  bearer = token();
-  foreignBearer = token(f.other);
+  if (process.argv.includes('--v2-inspector')) keys = keyFixture(f.owner, f.other);
+  bearer = keys?.bearer ?? token();
+  foreignBearer = keys?.foreign ?? token(f.other);
   const fixtureFile = join(dir, 'fixture.json');
   writeFileSync(
     fixtureFile,
@@ -406,8 +415,8 @@ try {
     'deno',
     [
       'run',
-      '--allow-env=NODE_ENV,AI_AGENT,APPVEYOR,CI,DEBUG,TEST,MODE,MINIMAL,NO_COLOR,FORCE_COLOR,TERM',
-      `--allow-net=127.0.0.1:${restPort},127.0.0.1:${hostPort}`,
+      '--allow-env',
+      `--allow-net=127.0.0.1:${restPort},127.0.0.1:${hostPort}${keys ? ',127.0.0.1:' + keys.port : ''}`,
       '--allow-read=' + fixtureFile,
       '--config',
       'supabase/functions/deno.json',
@@ -421,6 +430,7 @@ try {
         NODE_ENV: 'test',
         AI_AGENT: 'none',
         APPVEYOR: '1',
+        ...(keys ? { MCP_KEY_DB_URL: keys.url } : {}),
       },
     },
   );
@@ -442,6 +452,10 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   check(ready, 'LOCAL_HTTP_HOST_NOT_READY');
+  if (keys) {
+    const oauth = await rpcHttp('tools/call', { name: 'get_account_profile', arguments: {} }, token());
+    check(oauth.body.result?.structuredContent && !oauth.body.result.isError, 'OAUTH_TRANSITION');
+  }
   check(
     (
       await rpcHttp('initialize', {
@@ -739,6 +753,8 @@ try {
     };
     const saved = (await valid('save_post_v2', saveArgs)).post;
     const postId = saved.post_public_id;
+    const replay = await call('save_post_v2', saveArgs);
+    check(replay.post.post_public_id === postId && replay.post.revision === saved.revision, 'KEY_REPLAY');
     const post = (
       await valid('get_post', {
         ...common(),
@@ -805,6 +821,10 @@ try {
         revision_reason: 'Synthetic review.',
       })
     ).post;
+    await call('reschedule_post', {
+      ...write(), post_public_id: postId, expected_revision: saved.revision,
+      scheduled_at: null, reason: 'Stale fixture.',
+    }, 'REVISION_CONFLICT');
     const scheduled = await valid('reschedule_post', {
       ...write(),
       post_public_id: postId,
@@ -973,7 +993,7 @@ try {
     check(foreign.status === 403 && foreign.body.error?.code === 'OWNER_ACCESS_REQUIRED', 'V2_INSPECTOR_OWNER_DENIAL');
     check(stateDigest(f) === beforeNegative, 'V2_INSPECTOR_OWNER_MUTATION');
     check(
-      !logs.includes(bearer) &&
+      !keys?.leaked(logs) && !logs.includes(bearer) &&
         !logs.includes(foreignBearer) &&
         !/SQLSTATE|internal_id|private key/i.test(logs),
       'HTTP_LOG_PRIVACY',
@@ -2858,7 +2878,7 @@ try {
     }
   }
   check(
-    !logs.includes(bearer) &&
+    !keys?.leaked(logs) && !logs.includes(bearer) &&
       !logs.includes(foreignBearer) &&
       !logs.includes(c.claim_token) &&
       !/SQLSTATE|internal_id|private key/i.test(logs),
@@ -2877,8 +2897,11 @@ try {
 } finally {
   host?.kill();
   spawnSync('docker', ['rm', '-f', container], { stdio: 'ignore' });
-  if (fixtureCreated) postCleanup(f);
-  rmSync(dir, { recursive: true, force: true });
+  try { keys?.cleanup(); } finally {
+    try { if (fixtureCreated) postCleanup(f); } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 }
 
 if (process.exitCode !== 1) {

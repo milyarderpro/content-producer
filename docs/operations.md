@@ -363,3 +363,41 @@ pada final main `37fbbbeb0a0c628d9c5e628b21b5f804a4df9501` **aggregate PASS 8m51
 Rilis/reset dan QA host berikutnya dibuktikan terpisah pada [laporan akhir
 cutover](../openspec/changes/archive/2026-11-05-cutover-trivia-v2-only/final-report.md); run gagal lama
 tetap FAIL.
+
+## Administrasi API Key CR-064 (kandidat lokal)
+
+Acuan [MCP-KEY-01](decisions/2026-12-19-cr-064-mcp-api-key-access.md).
+Perintah ini memerlukan migration CR-064 dan otorisasi admin pada target.
+Jangan gunakan di production sebelum rilis dan persetujuan. Key yang terbit
+di database tidak membuktikan bahwa Edge atau agent sudah bisa terhubung.
+
+Dari terminal privat tanpa rekaman, muat MCP_KEY_ADMIN_URL dan
+MCP_OWNER_USER_ID dari penyimpanan rahasia. Gunakan URL PostgreSQL tanpa
+parameter query, login khusus yang dapat SET ROLE cp_key_admin dan UUID owner
+yang diverifikasi. Akses admin lintas owner hanya untuk operator tepercaya.
+Jangan berikan akses admin kepada Edge atau agent. Koneksi non-loopback
+memerlukan TLS dengan sertifikat tepercaya. Jangan memasukkan secret ke
+perintah, repo, chat atau tangkapan layar.
+
+```sh
+pnpm exec tsx scripts/mcp-keys.ts list
+pnpm exec tsx scripts/mcp-keys.ts create hermes read
+pnpm exec tsx scripts/mcp-keys.ts create muse read
+pnpm exec tsx scripts/mcp-keys.ts rotate <ID_PUBLIK_LAMA>
+pnpm exec tsx scripts/mcp-keys.ts revoke <ID_PUBLIK_LAMA>
+```
+
+Ganti placeholder dengan public_id dari list. Jalankan satu langkah setiap
+kali. create memerlukan label dan izin eksplisit. Gunakan read untuk uji.
+owner mencakup operasi sensitif dan memerlukan keputusan terpisah. Tanpa
+tanggal key tetap berlaku sampai dicabut. Tanggal opsional sesudah profil
+berformat YYYY-MM-DDTHH:mm:ssZ (UTC, masa depan).
+
+create dan rotate hanya menampilkan rahasia satu kali. Simpan langsung ke
+penyimpanan secret client. rotate mempertahankan profil serta tanggal kedaluwarsa
+dan membiarkan key lama aktif. Uji baca dengan pengganti dahulu, lalu revoke ID
+lama. Pastikan list menunjukkan revoked dan coba kembali akses baca setiap
+client. Bila key bocor, cabut segera sebelum mengganti, tinjau riwayat
+berdasarkan ID publik dan pastikan sesi lama ditolak. Jika keluaran hilang
+atau koneksi terputus, periksa list dan cabut key yang tidak bisa dipulihkan
+sebelum menerbitkan ulang. Jangan memulihkan nilai key dari database.

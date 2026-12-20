@@ -73,7 +73,7 @@ function aggregate(args: string[]): void {
     if (!Array.isArray(stages)) throw new Error('SHARD_STAGES_INVALID');
     const database = stages.find((stage) => stage.name === 'database');
     if (
-      proof.suites?.database !== 33 ||
+      proof.suites?.database !== 35 ||
       proof.mode !== 'backend' ||
       proof.evidence !== 'ACTIONS_EXACT_COMMIT_CONFIG' ||
       proof.configMode !== 'ACTIONS_EXACT_CONFIG' ||
@@ -88,7 +88,7 @@ function aggregate(args: string[]): void {
   assertExactDatabaseCaseCount(count);
 
   process.stdout.write(
-    'PASS: 33 disjoint database files, ' + count + ' cases, identical exact-SHA identity\n',
+    'PASS: 35 disjoint database files, ' + count + ' cases, identical exact-SHA identity\n',
   );
 }
 

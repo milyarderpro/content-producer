@@ -272,12 +272,19 @@ describe('Light CI memilih pemeriksaan dari kedua sisi perubahan', () => {
 
 it.each([
   'scripts/mcp-catalog-inventory.ts',
+  'scripts/mcp-keys.ts',
+  'scripts/mcp-key-fixture.ts',
+  'scripts/phase-6-1-http-smoke.ts',
   'scripts/inspector-input.mjs',
   'tests/fixtures/trivia-editorial-v2.json',
   'tests/fixtures/tool-errors-v2.ts',
-])('keeps MCP and backend review selected when its shared input is deleted: %s', (path) => {
-  const result = classify({ [path]: 'fixture dependency' }, {});
-  expect(result.checks.need_check).toBe('true');
-  expect(result.checks.mcp_changed).toBe('true');
-  expect(result.checks.backend_review).toBe('true');
+])('keeps MCP and backend review selected when its shared input is deleted or renamed: %s', (path) => {
+  for (const result of [
+    classify({ [path]: 'fixture dependency' }, {}),
+    classify({ [path]: 'fixture dependency' }, { 'old.txt': 'fixture dependency' }),
+  ]) {
+    expect(result.checks.need_check).toBe('true');
+    expect(result.checks.mcp_changed).toBe('true');
+    expect(result.checks.backend_review).toBe('true');
+  }
 });
