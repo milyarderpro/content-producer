@@ -14,6 +14,8 @@ tetap mengikuti kode agar mudah ditelusuri oleh pemilik maupun AI.
 4. [Development](development.md) — setup lokal, konfigurasi, dan pola pengembangan fitur.
 5. [Testing](testing.md) — cakupan command, test fokus, gate CI, dan estimasi durasi.
 6. [Operations](operations.md) — identitas runtime, rilis, backup, pemulihan, dan diagnosis.
+7. [Rencana migrasi MCP ke API Key](mcp-api-key-plan.md) — rancangan perubahan,
+   daftar file dan syarat pensiun OAuth. Belum diterapkan.
 
 Panduan ini merangkum source dan keputusan yang dirujuk; bukan bukti bahwa setiap
 perubahan source sudah terpasang di production. Kontrak frozen pada `plans/`

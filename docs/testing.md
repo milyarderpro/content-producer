@@ -18,7 +18,26 @@ lokal dan **belum bagian dari commit baseline tersebut**; ini bukan status kini.
 workflow G4 **sudah efektif** sebagai gate rilis manual pada exact final SHA `main`.
 Daftar command di sini bukan catatan bahwa seluruh suite dijalankan pada cleanup.
 
-## Kandidat CR-062 — inventaris source 13 November 2026
+## Transisi API key CR-064 · 19 Desember 2026
+
+Target G4 sekarang mencakup **35 file dan 242 kasus database**. Shard 1
+menjalankan 17 file dengan 162 kasus termasuk kedua suite key. Shard 2
+menjalankan 18 file dengan 80 kasus termasuk pemeriksaan hak akses SEC.
+Hanya shard 1 yang menjalankan 20 file MCP dengan 138 kasus dan
+`pnpm exec tsx scripts/phase-6-13.ts --v2-inspector`. Gunakan stack lokal
+terisolasi yang kosong. Inspector membuat login sementara dan key uji,
+memeriksa OAuth selama transisi, menguji API key melalui HTTP, lalu menghapus
+login dan data uji. Jangan berikan key asli ke pengujian ini.
+
+[Catatan lokal CR-064](decisions/2026-12-19-cr-064-mcp-api-key-access.md)
+membedakan pemeriksaan lokal, G4 dan hasil LIVE. Periksa 98 migration, 20
+tabel RLS, grant fungsi privat dan 33 RPC. Uji kontrol negatif dengan
+`pnpm exec tsx scripts/trivia-v2-catalog-controls.ts` hanya di fixture kosong.
+Audit sebelum dan sesudah harus lulus. Tiap perubahan uji harus terdeteksi dan
+dibatalkan. Setelah rilis transisi berizin, pemilik menguji Hermes dan Muse
+masing-masing dengan key baca terpisah. Catat hasil tanpa key atau header.
+
+## Riwayat CR-062 · 13 November 2026
 
 Kandidat task 9 menargetkan 18 file/130 kasus MCP dan 33 valid/33 invalid Inspector,
 dengan lima nama v1 ditolak + owner denial. Collection runtime Vitest mencatat
@@ -28,7 +47,7 @@ Gunakan `pnpm exec vitest list --config vitest.database.config.ts --staticParse=
 untuk tabel `it.each` yang diimpor. Default static parser tidak mengikuti import;
 collection statis task 7 sebanyak 200 tetap bukti historis, bukan target jumlah
 runtime yang sah. [Temuan task 9](editorial/configurable-profiles/task-9-findings.md)
-menjelaskan rekonsiliasi; aggregate kini menolak jumlah selain 238.
+menjelaskan rekonsiliasi; aggregate saat itu menolak jumlah selain 238.
 
 Target 33 tool dihitung dari registry; exact-SHA/config, satu clean reset per shard,
 audit/advisors/cleanup dan single-owner MCP/Inspector tetap wajib. Collection
@@ -72,7 +91,7 @@ Pemetaan suite v1 yang diarsipkan ke pemeriksaan v2 ada di
 Fixture source/plugin tidak membuktikan ChatGPT host atau LIVE.
 
 **Remediasi P7 ([Issue #118](https://github.com/milyarderpro/content-producer/issues/118)):**
-source memiliki **84 migration**, 36 nama RPC/**38 signature** (dua overload
+source saat itu memiliki **84 migration**, 36 nama RPC/**38 signature** (dua overload
 maintenance CR-056), serta **17/17 tabel RLS**. Audit aktif di
 `scripts/phase-6-catalog-audit.ts` memanggil comparator v2 dengan pin source,
 schema dan ACL `scripts/trivia-v2-catalog-pin.json`; comparator historis
@@ -96,18 +115,18 @@ hasil lokal bukan formal G4 PASS atau host ChatGPT PASS.
 | `pnpm run frontend:test`                           | Tiga file test Node frontend                                                        | Menggunakan fixture/mocking; termasuk route/callback                                              |
 | `pnpm run check`                                   | Enam command non-Prettier di atas, berurutan                                        | Kegagalan menggagalkan check; tidak menjalankan suite MCP atau database; membangun frontend       |
 | `pnpm run verify-migrations`                       | Pola nama file SQL migration                                                        | Tidak memeriksa SQL, applied history, atau drift                                                  |
-| `pnpm run test:mcp`                                | Deno check, lint MCP, dan 17 file/114 kasus test MCP yang disebut script             | Deno; mock/fixture protokol, tanpa stack DB untuk suite ini                                       |
-| `pnpm run test:database`                           | Vitest database **33 file aktif** (46 sebelum cutover v1)                          | Docker/Supabase lokal dengan migration sesuai; menulis fixture lokal                              |
+| `pnpm run test:mcp`                                | Deno check, lint MCP, dan 20 file/138 kasus test MCP yang disebut script             | Deno; mock/fixture protokol, tanpa stack DB untuk suite ini                                       |
+| `pnpm run test:database`                           | Vitest database **35 file aktif** (46 sebelum cutover v1)                          | Docker/Supabase lokal dengan migration sesuai; menulis fixture lokal                              |
 | `pnpm run test-all`                                | **Legacy CR-020/044**: `check` → `verify-migrations` → `test:mcp` → `test:database` | Tidak start/reset stack; tetap dipertahankan untuk gate sebelum merge dan rollback, bukan gate G4 |
 | `pnpm run gate:source`                             | Source/frontend, versi/manifest, bukti source untuk G4                              | Komponen source kandidat; PASS saja bukan release evidence lengkap                                |
-| `pnpm run gate:backend`                            | Isolated reset/audit, DB dan MCP/Inspector, history/lint/advisors                   | Mendukung shard 15+18 pada kandidat cutover; masing-masing shard memiliki stack mandiri            |
+| `pnpm run gate:backend`                            | Isolated reset/audit, DB dan MCP/Inspector, history/lint/advisors                   | Mendukung shard 17+18 pada CR-064; masing-masing shard memiliki stack mandiri            |
 | `pnpm run gate:full`                               | Konjungsi source dan backend suite kandidat G4                                      | Lokal dengan overlay adalah `DIAGNOSTIC_CONFIG_OVERLAY`, bukan formal exact-config                |
 | `pnpm run smoke-test`                              | Struktur repository, `verify-migrations`, lalu suite database                       | Bukan health-only check; menjalankan DB suite lagi bila dipakai bersama test-all                  |
 | `pnpm run package-plugin`                          | Validasi source dan pembuatan kandidat 15 file (CR-061)                              | Mengganti kandidat output lama; tidak membuat ZIP/install                                         |
 | `pnpm exec tsx scripts/verify-plugin-candidate.ts` | Kesamaan daftar file, byte, dan hash kandidat/source                                | Kandidat/filelist sudah dibuat                                                                    |
 
-**Inventaris kandidat cutover:** database **33 file/132 kasus** pada manifest G4,
-partisi **15+18**. Angka **46 file/221 kasus** sebelum pensiun v1,
+**Inventaris CR-064** mencakup **35 file/242 kasus** pada manifest G4,
+partisi **17+18**. Angka **46 file/221 kasus** sebelum pensiun v1,
 **41 file/182 kasus** pada run rilis terdahulu, dan **40 file** pada catatan
 baseline adalah historis. Bukti rilis formal
 setelah merge berasal dari Actions manual dengan committed exact config,
@@ -138,7 +157,7 @@ dari input/docs, tanpa mengakses database.
 | TypeScript atau konfigurasi                                           | `pnpm run check` + test perilaku terkait                                                                            | Pilih gate tambahan berdasarkan dampak, bukan hanya ekstensi                                                |
 | Instruksi/metadata paket plugin                                       | Test paket terkait, packaging dan verifikasi kandidat; MCP/manual yang terdampak                                    | Light CI; reuse hanya jika backend/security/dep identik menurut CR-044                                      |
 | Transport MCP tanpa perubahan keputusan izin                          | `check` + focused protocol/security tests                                                                           | Sesuai CR-044; bukan kategori untuk perubahan owner authorization                                           |
-| Migration, RLS, grant, identity/owner, write permission, business RPC | `check` dan focused tests; **satu full gate pada SHA final**: legacy sebelum merge, G4 Actions manual setelah merge | G4 mewajibkan source + kedua shard 33/132 + advisors terpisah + aggregate PASS; deployment tetap perlu izin |
+| Migration, RLS, grant, identity/owner, write permission, business RPC | `check` dan focused tests; **satu full gate pada SHA final**: legacy sebelum merge, G4 Actions manual setelah merge | G4 mewajibkan source + kedua shard 35/242 + advisors terpisah + aggregate PASS; deployment tetap perlu izin |
 | Frontend login/consent/routing                                        | Source checks, test Node terkait, pemeriksaan browser; nilai dampak auth dan gate tambahannya                       | Build/unit test bukan bukti login production atau PKCE                                                      |
 
 Perubahan security config atau dependency runtime tidak boleh dianggap tidak
@@ -201,10 +220,10 @@ syarat rilis yang berlaku setelah CR-052 efektif.
 [`backend-gate-candidate.yml`](../.github/workflows/backend-gate-candidate.yml)
 **manual di `main` pada exact final SHA**. Job source/frontend dan **dua
 Supabase stack terisolasi** berjalan dengan **satu clean reset per shard**;
-shard 1 melaksanakan MCP **17 file/114 kasus**, authenticated Inspector
-**31 valid/31 invalid + lima nama v1 absen/ditolak + owner denial** tepat sekali
-untuk kandidat cutover CR-059; kedua shard mengeksekusi
-**15+18 = 33 file/132 kasus DB** tanpa skip dengan audit sebelum/sesudah/akhir,
+shard 1 menjalankan MCP **20 file/138 kasus** dan Inspector dengan API key
+**33 valid/33 invalid + lima nama v1 absen/ditolak + owner denial** tepat sekali
+untuk CR-064. Kedua shard menjalankan
+**17+18 = 35 file/242 kasus DB** tanpa skip dengan audit sebelum/sesudah/akhir,
 migration names/history, DB lint, **local security advisors terpisah**,
 fixture/whitespace/cleanup. Verifikasi ketiga report, identitas SHA/hash yang
 sama, status semua tahap, dan **aggregate PASS** sebelum menerima bukti formal.

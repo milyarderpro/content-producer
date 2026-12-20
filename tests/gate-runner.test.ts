@@ -122,7 +122,7 @@ test('rejects manifest drift and missing required database file', () => {
 
 test('accepts the mandatory manifest including P1 contract tests and rejects skipped cases', () => {
   // P1-T3 and P2-T2 mandatory source files; runtime and all release coverage remain required.
-  assert.deepEqual(validateManifest(manifest, pkg.scripts), { source: 14, mcp: 18, database: 33 });
+  assert.deepEqual(validateManifest(manifest, pkg.scripts), { source: 15, mcp: 20, database: 35 });
   assert.throws(() => assertNoSkipped('Tests 179 passed, 1 skipped'), {
     code: 'REQUIRED_CASE_SKIPPED',
   });
@@ -424,8 +424,8 @@ test('source evidence accepts six mandatory subchecks without formatter and reje
 });
 
 test('database Vitest ANSI and plain summaries', () => {
-  const plain = 'Test Files 33 passed\nTests 132 passed';
-  const ansi = 'Test Files \x1b[32m33 passed\x1b[0m\nTests \x1b[32m132 passed\x1b[0m';
+  const plain = 'Test Files 35 passed\nTests 132 passed';
+  const ansi = 'Test Files \x1b[32m35 passed\x1b[0m\nTests \x1b[32m132 passed\x1b[0m';
   for (const output of [plain, ansi]) {
     assert.doesNotThrow(() => assertDatabaseTestEvidence(output));
     assert.equal(countFromOutput('database', output), '132');
@@ -433,21 +433,21 @@ test('database Vitest ANSI and plain summaries', () => {
   assert.equal(plainEvidence(ansi), plain);
   for (const output of [
     'Test Files 40 passed\nTests 179 passed',
-    'Test Files 33 passed',
-    'Test Files 33 passed\nTests 132 passed, 1 skipped',
-    'Test Files 33 passed\nTests 132 passed, 1 failed',
-    'Test Files 33 passed\nTests 132 passed, 1 cancelled',
+    'Test Files 35 passed',
+    'Test Files 35 passed\nTests 132 passed, 1 skipped',
+    'Test Files 35 passed\nTests 132 passed, 1 failed',
+    'Test Files 35 passed\nTests 132 passed, 1 cancelled',
   ]) {
     assert.throws(() => assertDatabaseTestEvidence(output));
   }
 });
 
-test('partition covers all 33 mandatory files exactly once', () => {
+test('partition covers all 35 mandatory files exactly once', () => {
   const partition = JSON.parse(
     readFileSync(new URL('../scripts/gate-db-shards.json', import.meta.url), 'utf8'),
   );
   const shards = validateShards(partition, manifest);
-  assert.equal(shards['1'].length + shards['2'].length, 33);
+  assert.equal(shards['1'].length + shards['2'].length, 35);
   for (const broken of [
     { ...partition, shards: { ...partition.shards, '2': partition.shards['2'].slice(1) } },
     {
@@ -513,8 +513,8 @@ test('v2 shards retain distinct hotspot files in shard 2 with no duplicates', ()
     JSON.parse(readFileSync(new URL('../scripts/gate-db-shards.json', import.meta.url), 'utf8')),
     manifest,
   );
-  assert.equal(partition['1'].length + partition['2'].length, 33);
-  assert.equal(new Set([...partition['1'], ...partition['2']]).size, 33);
+  assert.equal(partition['1'].length + partition['2'].length, 35);
+  assert.equal(new Set([...partition['1'], ...partition['2']]).size, 35);
   for (const file of [
     'supabase/tests/database/api-trivia-public-gold.test.ts',
     'supabase/tests/database/api-trivia-v2-maintenance.test.ts',
@@ -524,12 +524,12 @@ test('v2 shards retain distinct hotspot files in shard 2 with no duplicates', ()
   }
 });
 
-test('backend candidate aggregate accepts exactly 238 database cases', () => {
-  for (const count of [237, 239, 216, 200, 132, 221])
+test('backend candidate aggregate accepts exactly 242 database cases', () => {
+  for (const count of [243, 240, 238, 241, 239, 216, 200, 132, 221])
     assert.throws(() => assertExactDatabaseCaseCount(count), /SHARD_CASE_COUNT_MISMATCH/);
-  assert.doesNotThrow(() => assertExactDatabaseCaseCount(238));
+  assert.doesNotThrow(() => assertExactDatabaseCaseCount(242));
   for (const [count, expectedExit] of [
-    [238, 0],
+    [242, 0],
     [239, 1],
   ]) {
     const result = spawnSync(
@@ -542,9 +542,9 @@ test('backend candidate aggregate accepts exactly 238 database cases', () => {
   }
 });
 
-test('MCP 18 files/132 cases and authenticated v2 Inspector belong to shard 1 exactly once', () => {
+test('MCP 20 files/138 cases and authenticated v2 Inspector belong to shard 1 exactly once', () => {
   const stages: ShardProof['stages'] = [
-    { name: 'mcp', status: 'PASS' as const, durationMs: 1, count: '132' },
+    { name: 'mcp', status: 'PASS' as const, durationMs: 1, count: '138' },
     {
       name: 'inspector',
       status: 'PASS' as const,
@@ -603,16 +603,16 @@ test('final two-shard reports satisfy both validators', () => {
       name,
       status: 'PASS',
       durationMs: 1,
-      ...(name === 'mcp' ? { count: '132' } : {}),
+      ...(name === 'mcp' ? { count: '138' } : {}),
       ...(name === 'inspector'
         ? { count: '33 valid; 33 invalid; five retired v1 rejected; owner denial' }
         : {}),
       ...(name === 'database' ? { count: String(cases) } : {}),
     })),
   });
-  const one = report('1', 158);
+  const one = report('1', 162);
   const two = report('2', 80);
-  assert.equal(validateShardProofs([one, two], sha, hashes, partition), 238);
+  assert.equal(validateShardProofs([one, two], sha, hashes, partition), 242);
   assert.doesNotThrow(() => validateSingleMcpInspector([one, two]));
   assert.deepEqual(
     two.stages.filter((item) => ['mcp', 'inspector'].includes(item.name)),

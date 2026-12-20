@@ -2,7 +2,7 @@
 // No business rules or service-role RPC bypass; CR-032 uses a scoped pilot DB adapter.
 import * as z from 'npm:zod@4.3.6';
 import type { McpServer } from '@modelcontextprotocol/server';
-import type { RequestContext } from './auth.ts';
+import { AuthRejection, type RequestContext } from './auth.ts';
 import { unicodeText, triviaConfig2, editorialRules, editorialTime, generationEditorialContext, readPlanContext } from './editorial_schemas.ts';
 import { triviaConfig, workspaceSettings } from './schemas.ts';
 import { executePilotRpc } from './pilot_db.ts';
@@ -500,6 +500,7 @@ function forbiddenOutputKeys(
   path = '',
   allowReservationToken = false,
 ): boolean {
+  if (typeof value === 'string' && /cp_[A-Za-z0-9_-]{32}|postgres(?:ql)?:\/\/[^\s/]+@/i.test(value)) return true;
   if (!value || typeof value !== 'object') return false;
   if (Array.isArray(value))
     return value.some((entry) =>
@@ -515,7 +516,7 @@ function forbiddenOutputKeys(
     if (key === 'reservation_token' && allowReservationToken && at === 'data.reservation_token')
       return false;
     return (
-      /^(access_token|refresh_token|authorization|password|secret|claim_token|reservation_token|owner_user_id|oauth_client_id|internal_id)$/i.test(
+      /^(api_key|key_digest|mcp_key_id|database_url|access_token|refresh_token|authorization|password|secret|claim_token|reservation_token|owner_user_id|oauth_client_id|internal_id)$/i.test(
         key,
       ) || forbiddenOutputKeys(nested, allowClaimToken, at, allowReservationToken)
     );
@@ -577,7 +578,9 @@ export async function invoke(
           isSafeError(safe) ? 'domain' : 'rpc_transport', undefined, undefined, true);
       }
     } else {
-      const rpc = await fetch(context.supabaseUrl + '/rest/v1/rpc/' + tool, {
+      const rpc = context.keySession
+        ? await context.keySession.call(tool, params)
+        : await fetch(context.supabaseUrl + '/rest/v1/rpc/' + tool, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(10000),
@@ -650,6 +653,11 @@ export async function invoke(
       ],
     };
   } catch (error) {
+    if (context.keySession && error instanceof AuthRejection) {
+      context.keyRejection = error;
+      if (error.status === 503) return fail('DATABASE_UNAVAILABLE','rpc_transport',undefined,undefined,true);
+      return fail(error.status === 401 ? 'AUTH_REQUIRED' : 'FORBIDDEN','auth');
+    }
     // Do not reflect SQLSTATE, URL, token, response body, or raw exception.
     return fail(error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name)
       ? 'RPC_TIMEOUT' : 'RPC_NETWORK_ERROR', 'rpc_transport', undefined, undefined, true);

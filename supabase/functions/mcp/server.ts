@@ -8,7 +8,9 @@ export function createMcpServer(context?: RequestContext): McpServer {
     { name: MCP_SERVICE_NAME, version: MCP_SERVICE_VERSION },
     {
       capabilities: { tools: {} },
-      instructions:
+      instructions: context?.keySession
+        ? 'Use get_workspace_context to resolve the active workspace. Writes require explicit authorization and the applicable operation key, revision and configuration versions. Reconcile an uncertain write before retrying.'
+        :
         'Resolve the authenticated workspace and Page before writes. Read Page generation context before drafting. ' +
         'Research occurs outside this server. Prefer available v2 tools: sentence-based dedup before copy, one source URL per fact, and atomic save without a separate reservation. ' +
         'Read back every save/revision with get_post. For multiple drafts use an unscheduled plan and one claimed item at a time; never recreate completed output. Legacy reservations apply only to supported v1 work. ' +

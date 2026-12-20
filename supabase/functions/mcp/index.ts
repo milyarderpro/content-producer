@@ -1,4 +1,4 @@
-// Supabase Edge Function entrypoint. OAuth middleware precedes user-auth middleware.
 import { createEdgeHandler } from './edge.ts';
 
-Deno.serve(createEdgeHandler());
+const handle = createEdgeHandler();
+Deno.serve((request, info) => handle(request, info.remoteAddr.hostname));

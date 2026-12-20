@@ -139,7 +139,13 @@ export async function runCatalogAudit(): Promise<void> {
   ]);
   const retiredMaintenanceV1 = new Set(['api.trivia_reverify_fact', 'api.trivia_correct_fact']);
   const retiredSignatures: string[] = [];
-  for (const previous of archived.extra.functions as CatalogFunction[]) {
+  // Compare the archived ACL plus exactly the reviewed guard grant.
+  for (const original of archived.extra.functions as CatalogFunction[]) {
+    const granted = original.signature.startsWith('api.') ||
+      original.signature === 'internal.current_auth_uid_v1()';
+    const previous = granted
+      ? { ...original, acl: original.acl.replace(/}$/, ',cp_mcp_guard=X/' + original.owner + '}') }
+      : original;
     const current = catalog.functions.find(({ signature }) => signature === previous.signature);
     if (
       !current &&
@@ -197,12 +203,34 @@ export async function runCatalogAudit(): Promise<void> {
     "'trivia_reverify_fact',",
     "'get_trivia_editorial_catalog','update_trivia_editorial_catalog','trivia_find_similar_facts_v2','save_post_v2','revise_post_v2','trivia_reverify_fact',",
   );
+  // CR-064: all 19 business tables still require the original API-owner policy.
+  // Credential metadata belongs to a separate admin. Never grant it to the RPC owner.
+  const ownerPolicy = "'content_producer_api_owner'::regrole=any(p.polroles)";
+  assert.equal(auditSql.split(ownerPolicy).length, 2);
+  auditSql = auditSql.replace(ownerPolicy,
+    "(case when b.oid='internal.mcp_api_keys'::regclass then 'cp_key_admin'::regrole " +
+    "else 'content_producer_api_owner'::regrole end)=any(p.polroles)");
+  assert.equal(row<{ safe: boolean }>(`select
+    not has_any_column_privilege('content_producer_api_owner','internal.mcp_api_keys',
+      'SELECT,INSERT,UPDATE,REFERENCES')
+    and not has_table_privilege('content_producer_api_owner','internal.mcp_api_keys',
+      'DELETE,TRUNCATE,TRIGGER')
+    and not has_column_privilege('cp_key_admin','internal.mcp_api_keys','key_digest','SELECT')
+    and not exists (select 1 from pg_roles where rolname in ('cp_key_admin','cp_mcp_guard','cp_mcp_edge')
+      and (rolcanlogin or rolbypassrls or rolsuper or rolcreaterole or rolcreatedb or rolinherit or rolreplication))
+    and not exists (select 1 from pg_policy where polrelid='internal.mcp_api_keys'::regclass
+      and polroles <> array[case when polname in ('key_lock','key_verify')
+        then 'cp_mcp_guard'::regrole::oid else 'cp_key_admin'::regrole::oid end])
+    and not has_any_column_privilege('cp_mcp_edge','internal.mcp_api_keys','SELECT,INSERT,UPDATE,REFERENCES')
+    and not exists (select 1 from pg_proc where pronamespace='api'::regnamespace
+      and (has_function_privilege('cp_mcp_edge',oid,'EXECUTE')
+        or not has_function_privilege('cp_mcp_guard',oid,'EXECUTE'))) as safe`).safe, true);
   const audit = JSON.parse(sql(`begin read only; ${auditSql} commit;`));
   const expectedNames = activeMcpToolNames();
   assert.equal(audit.api_function_count, expectedNames.length);
   assert.equal(audit.authenticated_api_execute_count, expectedNames.length);
-  assert.equal(audit.business_table_count, 19);
-  assert.equal(audit.rls_enabled_table_count, 19);
+  assert.equal(audit.business_table_count, 20);
+  assert.equal(audit.rls_enabled_table_count, 20);
   // The legacy query counts overloads/names, not signature sets. Validate both
   // exactly here; all metadata/source/ACL is additionally covered by the pin.
   const api = catalog.functions.filter(({ signature }) => signature.startsWith('api.'));
@@ -234,13 +262,16 @@ export async function runCatalogAudit(): Promise<void> {
     audit.private_definer_inventory,
     [
       'internal.current_auth_uid_v1()',
+      'internal.mcp_account_active_v1()',
+      'internal.mcp_dispatch_v1(bytea,uuid,text,jsonb)',
+      'internal.mcp_verify_v1(bytea,uuid)',
       'internal.trivia_catalog_bump_v2(bigint)',
       'internal.trivia_catalog_config_hook_v2()',
       'internal.trivia_catalog_evidence_hook_v2()',
       'internal.trivia_catalog_fact_hook_v2()',
       'internal.trivia_catalog_usage_hook_v2()',
       'internal.trivia_require_native_evidence_v2()',
-    ].map((signature) => ({ owner: 'postgres', settings: ['search_path=""'], signature })),
+    ].map((signature) => ({ owner: /^internal[.]mcp_(dispatch|verify)_v1[(]/.test(signature) ? 'cp_mcp_guard' : 'postgres', settings: ['search_path=""'], signature })),
   );
   assert.deepEqual(audit.metrics_owner_privileges, {
     delete: false,
@@ -321,6 +352,6 @@ export async function runCatalogAudit(): Promise<void> {
     ),
   );
   console.info(
-    `CR-062 catalog: ${manifest.length} source/applied migrations, ${expectedNames.length} RPC names/signatures, five v1 names absent, 19/19 RLS, exact schema/source/ACL and zero fixtures/faults: PASS.`,
+    `CR-064 catalog: ${manifest.length} source/applied migrations, ${expectedNames.length} RPC names/signatures, five v1 names absent, 20/20 RLS, exact schema/source/ACL and zero fixtures/faults: PASS.`,
   );
 }

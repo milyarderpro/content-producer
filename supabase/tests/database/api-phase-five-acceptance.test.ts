@@ -29,8 +29,8 @@ describe('5.9 phase-wide public surface and scope acceptance', () => {
     const a = JSON.parse(sql(auditSql)) as Record<string, unknown>;
     expect(a.api_function_count).toBe(33);
     expect(a.authenticated_api_execute_count).toBe(33);
-    expect(a.business_table_count).toBe(19);
-    expect(a.rls_enabled_table_count).toBe(19);
+    expect(a.business_table_count).toBe(20);
+    expect(a.rls_enabled_table_count).toBe(20);
     expect(a.overloaded_api_count).toBe(0);
     const maintenance = row<{ signatures: string[] }>(`select array_agg(p.oid::regprocedure::text
       order by p.oid::regprocedure::text) signatures from pg_proc p
@@ -82,7 +82,34 @@ describe('5.9 phase-wide public surface and scope acceptance', () => {
     const apiOwner = row<{ oid: string }>(
       "select oid::text oid from pg_roles where rolname='content_producer_api_owner'",
     ).oid;
+    // CR-064 checks private credentials separately from the 19 business tables.
+    const keyPolicies = policies.filter(p => p.table === 'internal.mcp_api_keys');
+    expect(keyPolicies.map(p => p.name).sort()).toEqual(['key_issue','key_lock','key_metadata','key_revoke','key_verify']);
+    const guard = row<{oid:string}>("select oid::text oid from pg_roles where rolname='cp_mcp_guard'").oid;
+    const admin = row<{oid:string}>("select oid::text oid from pg_roles where rolname='cp_key_admin'").oid;
     for (const policy of policies) {
+      if (policy.table === 'internal.mcp_api_keys') {
+        expect(policy.roles).toEqual([['key_lock','key_verify'].includes(policy.name) ? guard : admin]);
+        if (policy.name === 'key_lock') {
+          expect(policy.using).toBe('(revoked_at IS NULL)');
+          expect(policy.check).toBe('false');
+        }
+        if (policy.name === 'key_verify') {
+          expect(policy.using).toBe('((revoked_at IS NULL) AND ((expires_at IS NULL) OR (expires_at > statement_timestamp())))');
+          expect(policy.check).toBeNull();
+        }
+        if (policy.name === 'key_metadata') expect(policy.using).toBe('true');
+        if (policy.name === 'key_issue') expect(policy.check).toBe('(revoked_at IS NULL)');
+        if (policy.name === 'key_revoke') {
+          expect(policy.using).toBe('(revoked_at IS NULL)');
+          expect(policy.check).toBe('(revoked_at = statement_timestamp())');
+        }
+        continue;
+      }
+      if (policy.name === 'mcp_active_workspace') {
+        expect(policy.roles).toEqual([guard]);
+        expect(policy.using).toContain('is_active');
+      }
       const editorial = editorialTables.has(policy.table);
       if (editorial) {
         const table = policy.table.split('.').at(-1)!;
@@ -114,6 +141,9 @@ describe('5.9 phase-wide public surface and scope acceptance', () => {
         owner: 'postgres',
         settings: ['search_path=""'],
       },
+      { signature: 'internal.mcp_account_active_v1()', owner: 'postgres', settings: ['search_path=""'] },
+      { signature: 'internal.mcp_dispatch_v1(bytea,uuid,text,jsonb)', owner: 'cp_mcp_guard', settings: ['search_path=""'] },
+      { signature: 'internal.mcp_verify_v1(bytea,uuid)', owner: 'cp_mcp_guard', settings: ['search_path=""'] },
       {
         signature: 'internal.trivia_catalog_bump_v2(bigint)',
         owner: 'postgres',

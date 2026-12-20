@@ -98,7 +98,7 @@ export function diagnosticFailure(tool: string, version: number, rawCode: string
 export function safeInputFields(issues: ReadonlyArray<{ path?: ReadonlyArray<unknown> }>): FieldError[] {
   return issues.slice(0, 20).map(issue => {
     const path = (issue.path ?? []).map(part => typeof part === 'number' && part >= 0 && part < 100
-      ? `[${part}]` : typeof part === 'string' && /^[a-z][a-z0-9_]{0,49}$/.test(part) ? '.' + part : '')
+      ? `[${part}]` : typeof part === 'string' && !/^cp_[a-z0-9_-]{32}/i.test(part) && /^[a-z][a-z0-9_]{0,49}$/.test(part) ? '.' + part : '')
       .join('').replace(/^\./, '').slice(0, 200) || 'arguments';
     return { path, code: 'VALIDATION_FAILED', message: 'Correct this field according to the tool schema.' };
   });

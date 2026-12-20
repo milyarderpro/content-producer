@@ -33,8 +33,17 @@ export function registerTools(server: McpServer, context?: RequestContext): void
   const original = server.registerTool.bind(server);
   server.registerTool = ((...args: Parameters<McpServer['registerTool']>) => {
     const [name, config, callback] = args;
+    // Preserve OAuth descriptors on the old connection only.
+    const descriptor = { ...config };
+    if (context?.keySession && descriptor._meta) {
+      const meta = { ...descriptor._meta };
+      delete meta.securitySchemes;
+      delete meta['openai/profile'];
+      if (Object.keys(meta).length) descriptor._meta = meta;
+      else delete descriptor._meta;
+    }
     return original(name, {
-      ...config, inputSchema: diagnosticInput(config.inputSchema, name) as typeof config.inputSchema,
+      ...descriptor, inputSchema: diagnosticInput(config.inputSchema, name) as typeof config.inputSchema,
     }, callback);
   }) as typeof server.registerTool;
   registerFoundationTools(server, context);

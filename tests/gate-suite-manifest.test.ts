@@ -57,20 +57,20 @@ describe('mandatory suite inventory (not a release gate)', () => {
     expect(manifest.baseSha).toMatch(/^[0-9a-f]{40}$/);
     expect(manifest.cutoverEvidence).toEqual({
       apiNames: 33,
-      mcpCases: 132,
+      mcpCases: 138,
       inspectorValid: 33,
       inspectorInvalid: 33,
       retiredV1NamesRejected: 5,
       ownerDenialRequired: true,
-      databaseFiles: 33,
-      databaseCases: 238,
+      databaseFiles: 35,
+      databaseCases: 242,
     });
     expect(Object.keys(manifest.suites).sort()).toEqual(['database', 'mcp', 'source']);
     assertMandatory(manifest.suites.source, 'tests/');
     assertMandatory(manifest.suites.mcp, 'supabase/functions/mcp/');
     assertMandatory(manifest.suites.database, 'supabase/tests/database/');
-    expect(manifest.suites.mcp.files).toHaveLength(18);
-    expect(manifest.suites.database.files).toHaveLength(33);
+    expect(manifest.suites.mcp.files).toHaveLength(20);
+    expect(manifest.suites.database.files).toHaveLength(35);
   });
 
   it('matches all source files discovered by the root Vitest include', () => {
@@ -146,6 +146,6 @@ describe('CR-062 task9 acceptance matrix inventory', () => {
     expect(new Set(fixture.cases.map(c => c.id)).size).toBe(16);
     expect([...new Set(fixture.cases.map(c => c.profile))].sort())
       .toEqual(['curious_mind', 'custom', 'daily_facts', 'dyk']);
-    expect(manifest.cutoverEvidence.databaseCases).toBe(222 + fixture.cases.length);
+    expect(manifest.cutoverEvidence.databaseCases).toBe(222 + fixture.cases.length + 4); // CR-064 key ACL
   });
 });

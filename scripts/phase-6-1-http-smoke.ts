@@ -1,5 +1,7 @@
 // 6.2 black-box smoke against local Supabase only; never send credentials.
-const url = 'http://127.0.0.1:54321/functions/v1/mcp';
+const port = process.env.CP_SMOKE_PORT;
+if (port && !/^\d{1,5}$/.test(port)) throw Error('INVALID_LOOPBACK_PORT');
+const url = port ? `http://127.0.0.1:${port}/mcp` : 'http://127.0.0.1:54321/functions/v1/mcp';
 
 function expectStatus(actual: number, expected: number, label: string): void {
   if (actual !== expected) throw new Error(`${label}: expected ${expected}, got ${actual}`);
@@ -58,10 +60,16 @@ for (const [label, body, bearer] of [
     headers: { ...headers, ...(bearer ? { Authorization: 'Bearer invalid' } : {}) },
     body,
   });
-  expectStatus(response.status, 401, label);
+  expectStatus(response.status, bearer ? 401 : 200, label);
+  if (!bearer) continue;
   if (!response.headers.get('WWW-Authenticate')?.includes(url + '/oauth-protected-resource'))
     throw new Error(`${label}: incorrect challenge`);
 }
+const malformed = await fetch(url, {
+  method: 'POST', headers: { ...headers, Authorization: 'Bearer cp_short' }, body: initializeBody,
+});
+expectStatus(malformed.status, 401, 'malformed API key');
+if (malformed.headers.get('WWW-Authenticate') !== 'Bearer') throw Error('KEY_CHALLENGE');
 expectStatus((await fetch(url)).status, 401, 'GET MCP is closed');
 const discovery = await fetch(url + '/oauth-protected-resource');
 expectStatus(discovery.status, 200, 'OAuth resource discovery');
@@ -74,5 +82,5 @@ if (
   throw new Error('OAuth discovery mismatch');
 expectStatus((await fetch(url, { method: 'OPTIONS' })).status, 204, 'MCP preflight');
 expectStatus((await fetch(`${url}/not-a-route`)).status, 404, 'unknown route');
-console.log('6.2 OAuth discovery and challenge smoke PASS (zero tools).');
+console.log('API key and OAuth discovery smoke PASS.');
 export {};

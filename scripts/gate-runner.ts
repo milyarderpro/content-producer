@@ -110,7 +110,7 @@ function files(directory: string, suffix: string): string[] {
 // CR-062: counts come from the registered source and test declarations.
 const sourceToolCount = activeMcpToolNames(root).length;
 const sourceMcpCases = mcpTestCaseCount(files('supabase/functions/mcp', '_test.ts'), root);
-export const CANDIDATE_DATABASE_CASES = 238; // Runtime collection: 222 existing +16 task9; static parsing misses imported tables.
+export const CANDIDATE_DATABASE_CASES = 242; // CR-064: 238 existing + 4 ACL/RPC; static parsing misses imported tables.
 export function assertExactDatabaseCaseCount(count: number): void {
   if (count !== CANDIDATE_DATABASE_CASES) throw new Error('SHARD_CASE_COUNT_MISMATCH');
 }
@@ -133,7 +133,7 @@ export function validateManifest(
         inspectorInvalid: sourceToolCount,
         retiredV1NamesRejected: 5,
         ownerDenialRequired: true,
-        databaseFiles: 33,
+        databaseFiles: 35,
         databaseCases: CANDIDATE_DATABASE_CASES,
       }) ||
     Object.keys(manifest.suites).sort().join(',') !== 'database,mcp,source'
@@ -163,7 +163,7 @@ export function validateManifest(
     )
       fail('MANIFEST_FILE_DRIFT');
   }
-  if (expected.mcp.length !== 18 || expected.database.length !== 33) fail('MANIFEST_COUNT_DRIFT');
+  if (expected.mcp.length !== 20 || expected.database.length !== 35) fail('MANIFEST_COUNT_DRIFT');
   const mcpCommand =
     (packageScripts['test:mcp'] ?? '')
       .split(/\s*&&\s*/)
@@ -174,7 +174,7 @@ export function validateManifest(
     .map((part) => `supabase/functions/${part}`);
   const last = invoked.sort();
   if (
-    invoked.length !== 18 ||
+    invoked.length !== 20 ||
     new Set(invoked).size !== invoked.length ||
     last.join('\0') !== expected.mcp.join('\0') ||
     packageScripts['test:database'] !== 'tsx scripts/supabase-local.ts test-database'
@@ -207,8 +207,8 @@ export function validateShards(
   if (
     partition.shards['1'].length === 0 ||
     partition.shards['2'].length === 0 ||
-    all.length !== 33 ||
-    new Set(all).size !== 33 ||
+    all.length !== 35 ||
+    new Set(all).size !== 35 ||
     all.some(
       (path) =>
         typeof path !== 'string' ||
@@ -266,7 +266,7 @@ export function validateShardProofs(
   )
     fail('SHARD_EVIDENCE_MISMATCH', 'FAIL');
   const files = proofs.flatMap((p) => p.files);
-  if (files.length !== 33 || new Set(files).size !== 33) fail('SHARD_EVIDENCE_MISMATCH', 'FAIL');
+  if (files.length !== 35 || new Set(files).size !== 35) fail('SHARD_EVIDENCE_MISMATCH', 'FAIL');
   return proofs.reduce((sum, p) => sum + p.cases, 0);
 }
 
@@ -366,6 +366,11 @@ export function preflight(expectedSha = process.env.GATE_CANDIDATE_SHA): Identit
     'scripts/trivia-v2-catalog.sql',
     'scripts/trivia-v2-catalog-pin.json',
     'scripts/mcp-catalog-inventory.ts',
+    'scripts/mcp-key-fixture.ts',
+    'scripts/mcp-keys.ts',
+    'scripts/phase-6-13.ts',
+    'scripts/phase-6-1-http-smoke.ts',
+    'supabase/functions/batch_a_server.ts',
     'scripts/inspector-input.mjs',
     'tests/fixtures/trivia-editorial-v2.json',
     'tests/fixtures/tool-errors-v2.ts',
@@ -617,7 +622,7 @@ export function assertShardDatabaseEvidence(output: string, expectedFiles: numbe
 export function assertDatabaseTestEvidence(output: string): void {
   const plain = plainEvidence(output);
   assertNoSkipped(plain);
-  if (!/Test Files\s+33 passed[\s\S]*Tests\s+[1-9]\d* passed/.test(plain))
+  if (!/Test Files\s+35 passed[\s\S]*Tests\s+[1-9]\d* passed/.test(plain))
     fail('REQUIRED_EVIDENCE_MISSING', 'FAIL');
 }
 

@@ -18,5 +18,5 @@ Deno.serve({ hostname: '127.0.0.1', port: 54330 }, async (request) => {
   if (new URL(request.url).pathname === '/auth/v1/.well-known/jwks.json') {
     return Response.json(fixture.jwks);
   }
-  return handleEdgeRequest(request);
+  return handleEdgeRequest(request, '127.0.0.1');
 });

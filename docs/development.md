@@ -335,3 +335,31 @@ backend gate; Prettier opsional.
 **Actions:** ketiga workflow aktif (`ci.yml`, `backend-gate-candidate.yml`, `backend-technical-gate.yml`) secara eksplisit memilih Node `>=22 <25` dan Deno `>=2.9.7 <3` pada setup pemilih versi, bukan membaca selector pemilik yang lebih luas secara langsung. Sesuai [CR-060](decisions/2026-11-04-cr-060-g4-single-runtime-resolution.md), G4 memilih sekali di job `runtime`; setup consumer memakai output versi exact resolver yang sama. CI ringan dan legacy tetap memilih range langsung. `.nvmrc`, `.deno-version`, dan engine tetap versi pilihan pemilik. Validator gate **menuntut string deklarasi exact yang sudah direview** sebelum menampilkan `effective`, dan test workflow menolak selector yang menyimpang. Perubahan deklarasi perlu CR/review baru. Ini bukan klaim bahwa seluruh kombinasi di range telah teruji.
 
 Pilihan pemilik `.nvmrc >=22`, `package.json.engines.node >=22 <25`, `.deno-version >=2.9.7` tidak dikembalikan ke pin lama. Gate memakai irisan Node major **22/23/24**, Deno **2.x mulai 2.9.7** (major 3 belum tervalidasi meskipun selector pemilik bersifat terbuka), pnpm tepat **10.33.2**, dan Supabase CLI tepat **2.120.0**. Semua output runtime ditolak jika malformed, prerelease/alias tidak didukung, di bawah lower bound, atau di luar major yang disetujui. `scripts/runtime-range.ts` mengimplementasikan comparator numerik terbatas yang diaudit, bukan full npm semver. Report G4 merekam deklarasi dan versi aktual, dan aggregate hanya menerima versi aktual sama antar source dan dua shard di samping SHA/hash yang sama. Pilihan ini adalah kriteria tool preflight, bukan bukti test lintas semua versi Node/Deno; CI yang sudah teramati memakai Node 24.22.1.
+
+## Koneksi langsung CR-064
+
+Server memakai MCP_OWNER_USER_ID dan MCP_KEY_DB_URL dari secret lokal,
+dengan login khusus yang hanya dapat SET ROLE cp_mcp_edge. Gunakan URI
+PostgreSQL tanpa query, TLS terverifikasi untuk host non-loopback. Pisahkan
+login ini dari MCP_KEY_ADMIN_URL. Konfigurasi OAuth lama masih diperlukan
+selama transisi. Client cukup menyimpan URL endpoint dan key di penyimpanan
+rahasia. Contoh request dari program lokal, tanpa mencetak hasil pribadi.
+
+```js
+const response = await fetch(process.env.MCP_PUBLIC_URL, {
+  method: 'POST',
+  headers: {
+    Authorization: 'Bearer ' + process.env.CONTENT_PRODUCER_API_KEY,
+    Accept: 'application/json, text/event-stream',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {},
+      clientInfo: { name: 'local-check', version: '1' } } })
+})
+```
+
+Periksa hasil JSON-RPC sebelum melanjutkan. Jangan salin header ke laporan.
+Batas awal 10 kegagalan key per menit per alamat peer pada masing-masing
+isolate. Reverse proxy bisa menyatukan beberapa peer. Batas ini tidak
+terdistribusi dan perlu diuji di gateway sebelum rilis.

@@ -6,7 +6,7 @@ import {
   runtimeOAuthConfig,
   WorkspaceCheckFailure,
 } from './auth.ts';
-import { handleHttpRequest, oversizedRequestResponse } from './http.ts';
+import { handleHttpRequest, keyEndpoint, oversizedRequestResponse } from './http.ts';
 import { fixedPilotOwnerId, resolvePilotWorkspace } from './pilot_db.ts';
 
 type FixtureJwks = { keys: Array<JsonWebKey & { kid?: string }> };
@@ -53,10 +53,9 @@ export async function checkActiveOwnerWorkspace(
     throw new WorkspaceCheckFailure('response');
   }
   if (!response.ok) {
-    const message =
-      result && typeof result === 'object' && 'message' in result
-        ? (result as { message: unknown }).message
-        : null;
+    const message = result && typeof result === 'object' && 'message' in result
+      ? (result as { message: unknown }).message
+      : null;
     if (message === 'OWNER_ACCESS_REQUIRED') return null;
     throw new WorkspaceCheckFailure('rpc_status', response.status);
   }
@@ -71,8 +70,8 @@ export async function checkActiveOwnerWorkspace(
   if (!profile || typeof profile !== 'object') throw new WorkspaceCheckFailure('response');
   const value = profile as { id?: unknown; workspace_public_id?: unknown };
   return value.id === actor &&
-    typeof value.workspace_public_id === 'string' &&
-    publicIdPattern.test(value.workspace_public_id)
+      typeof value.workspace_public_id === 'string' &&
+      publicIdPattern.test(value.workspace_public_id)
     ? value.workspace_public_id
     : null;
 }
@@ -105,8 +104,10 @@ export function createEdgeHandler(
   configured?: OAuthConfig,
   fixtureJwks?: FixtureJwks,
   checkOwner: NonNullable<AuthDependencies['checkOwner']> = checkActiveOwnerWorkspace,
-): (request: Request) => Promise<Response> {
-  return async (request) => {
+  openKey?: Parameters<typeof keyEndpoint>[0],
+): (request: Request, source?: string) => Promise<Response> {
+  const handleKey = keyEndpoint(openKey);
+  return async (request, source = 'local') => {
     const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
     if (['/health', '/mcp/health', '/functions/v1/mcp/health'].includes(path)) {
       return handleHttpRequest(request, { config: configured });
@@ -131,6 +132,21 @@ export function createEdgeHandler(
     if (!isMcpPath && !isDiscoveryPath) {
       return handleHttpRequest(request, { config });
     }
+    const origin = request.headers.get('Origin');
+    if (isMcpPath && origin !== null && origin !== new URL(config.resource).origin) {
+      return Response.json({ error: 'forbidden' }, { status: 403 });
+    }
+    if (
+      isMcpPath &&
+      [...new URL(request.url).searchParams].some(([name, value]) =>
+        /^(api[_-]?key|key|access_token|authorization)$/i.test(name) || value.startsWith('cp_')
+      )
+    ) {
+      return Response.json({ error: 'authentication_required' }, {
+        status: 401,
+        headers: { 'WWW-Authenticate': 'Bearer' },
+      });
+    }
     if (isDiscoveryPath) return handleHttpRequest(request, { config });
     let body: ArrayBuffer | null = null;
     if (request.method === 'POST') {
@@ -147,6 +163,13 @@ export function createEdgeHandler(
       checkOwner,
     };
     const forwardedRequest = new Request(request, { body: body?.slice(0) ?? null });
+    const authorization = request.headers.get('Authorization') ?? '';
+    if (
+      isMcpPath && request.method !== 'OPTIONS' &&
+      (/^Bearer\s+cp_/i.test(authorization) || authorization.includes(','))
+    ) {
+      return handleKey(forwardedRequest, config, source);
+    }
     // CR-042: production defaults to owner OAuth. The fixed pilot can only be
     // selected by an explicit server-side rollback setting.
     const mode = configured ? 'oauth' : (Deno.env.get('MCP_AUTH_MODE') ?? 'oauth');

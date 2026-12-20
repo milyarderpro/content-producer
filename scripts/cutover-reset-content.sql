@@ -26,11 +26,18 @@ lock table public.workspaces, public.niches, public.pages, public.page_niche_con
   public.trivia_facts, public.trivia_fact_evidence_v2, public.trivia_post_facts,
   internal.operation_ledger, internal.rate_limit_buckets,
   internal.content_plan_item_events, internal.post_write_history,
-  internal.trivia_reservation_sets, internal.trivia_fact_catalog_v2
+  internal.trivia_reservation_sets, internal.trivia_fact_catalog_v2,
+  public.trivia_editorial_definitions, internal.trivia_editorial_catalog_state, internal.mcp_api_keys
   in access exclusive mode;
 
 create temporary table cutover_preserved on commit drop as
 select jsonb_build_object(
+  'editorial', (select jsonb_agg(to_jsonb(d) order by id) from public.trivia_editorial_definitions d),
+  'catalog_state', (select jsonb_agg(to_jsonb(s) order by workspace_id) from internal.trivia_editorial_catalog_state s),
+  'catalog_history', (select jsonb_agg(to_jsonb(l) order by id) from internal.operation_ledger l
+    where operation_name='update_trivia_editorial_catalog'),
+  'key_integrity', (select encode(extensions.digest(jsonb_agg(to_jsonb(k) order by public_id)::text,'sha256'),'hex')
+    from internal.mcp_api_keys k),
   'auth_user_ids', (select coalesce(jsonb_agg(id order by id), '[]'::jsonb) from auth.users),
   'workspaces', (select coalesce(jsonb_agg(to_jsonb(w) order by w.id), '[]'::jsonb) from public.workspaces w),
   'pages', (select coalesce(jsonb_agg(to_jsonb(p) order by p.id), '[]'::jsonb) from public.pages p),
@@ -50,7 +57,8 @@ declare
     'public.trivia_facts','public.trivia_fact_evidence_v2','public.trivia_post_facts',
     'internal.operation_ledger','internal.rate_limit_buckets',
     'internal.content_plan_item_events','internal.post_write_history',
-    'internal.trivia_reservation_sets','internal.trivia_fact_catalog_v2'];
+    'internal.trivia_reservation_sets','internal.trivia_fact_catalog_v2',
+    'public.trivia_editorial_definitions','internal.trivia_editorial_catalog_state','internal.mcp_api_keys'];
 begin
   select id into target from public.workspaces
     where public_id = current_setting('cutover.workspace_public_id')::uuid;
@@ -77,12 +85,15 @@ begin
     'public.trivia_facts','public.trivia_fact_evidence_v2','public.trivia_post_facts',
     'internal.operation_ledger','internal.content_plan_item_events',
     'internal.post_write_history','internal.trivia_reservation_sets',
-    'internal.trivia_fact_catalog_v2'] loop
+    'internal.trivia_fact_catalog_v2',
+    'public.trivia_editorial_definitions','internal.trivia_editorial_catalog_state'] loop
     execute format('select count(*) from %s where workspace_id <> $1', t)
       into unexpected using target;
     if unexpected <> 0 then raise exception 'other owner rows in %', t; end if;
   end loop;
-  if exists (select 1 from internal.rate_limit_buckets b
+  if exists (select 1 from internal.mcp_api_keys k
+      where k.owner_user_id <> (select owner_user_id from public.workspaces where id=target))
+    or exists (select 1 from internal.rate_limit_buckets b
     where b.actor_user_id <> (select owner_user_id from public.workspaces where id=target))
     or exists (select 1 from internal.operation_ledger l
       where l.actor_user_id <> (select owner_user_id from public.workspaces where id=target)) then
@@ -90,6 +101,11 @@ begin
   end if;
   if exists (select 1 from internal.operation_ledger l
       where l.operation_name in ('create_page','update_page') and l.target_type is distinct from 'page')
+    or exists (select 1 from internal.operation_ledger l
+      where l.operation_name='update_trivia_editorial_catalog' and (
+        l.target_type is distinct from 'trivia_editorial_definition' or not exists (
+          select 1 from public.trivia_editorial_definitions d where d.public_id=l.target_public_id
+            and d.workspace_id=l.workspace_id)))
     or exists (select 1 from internal.operation_ledger l where l.completed_at is null)
     or exists (select 1 from public.content_plan_items where claim_token is not null)
     or exists (select 1 from public.trivia_facts where reservation_token is not null
@@ -103,7 +119,10 @@ begin
       union all select public_id::text from public.trivia_facts
       union all select public_id::text from public.content_plans
     ) content_ids
-    where exists (select 1 from public.workspaces w where w.settings::text like '%'||content_ids.id||'%')
+    where exists (select 1 from public.trivia_editorial_definitions d
+      where d.payload::text like '%'||content_ids.id||'%'
+         or d.retirement_reason like '%'||content_ids.id||'%')
+       or exists (select 1 from public.workspaces w where w.settings::text like '%'||content_ids.id||'%')
        or exists (select 1 from public.pages p where p.platform_config::text like '%'||content_ids.id||'%')
        or exists (select 1 from public.page_niche_configs c where c.config::text like '%'||content_ids.id||'%')
   ) then raise exception 'preserved config references content'; end if;
@@ -119,7 +138,7 @@ delete from public.content_plan_items;
 delete from public.content_plans;
 delete from internal.trivia_reservation_sets;
 delete from public.trivia_facts;
-delete from internal.operation_ledger where operation_name not in ('create_page','update_page');
+delete from internal.operation_ledger where operation_name not in ('create_page','update_page','update_trivia_editorial_catalog');
 delete from internal.trivia_fact_catalog_v2;
 
 do $$
@@ -134,11 +153,17 @@ begin
     if n <> 0 then raise exception 'content remains in %',t; end if;
   end loop;
   if exists (select 1 from internal.operation_ledger
-      where operation_name not in ('create_page','update_page')) then
+      where operation_name not in ('create_page','update_page','update_trivia_editorial_catalog')) then
     raise exception 'content ledger remains';
   end if;
   select value into before_value from cutover_preserved;
   select jsonb_build_object(
+    'editorial', (select jsonb_agg(to_jsonb(d) order by id) from public.trivia_editorial_definitions d),
+    'catalog_state', (select jsonb_agg(to_jsonb(s) order by workspace_id) from internal.trivia_editorial_catalog_state s),
+    'catalog_history', (select jsonb_agg(to_jsonb(l) order by id) from internal.operation_ledger l
+      where operation_name='update_trivia_editorial_catalog'),
+    'key_integrity', (select encode(extensions.digest(jsonb_agg(to_jsonb(k) order by public_id)::text,'sha256'),'hex')
+      from internal.mcp_api_keys k),
     'auth_user_ids', (select coalesce(jsonb_agg(id order by id), '[]'::jsonb) from auth.users),
     'workspaces', (select coalesce(jsonb_agg(to_jsonb(w) order by w.id), '[]'::jsonb) from public.workspaces w),
     'pages', (select coalesce(jsonb_agg(to_jsonb(p) order by p.id), '[]'::jsonb) from public.pages p),
