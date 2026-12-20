@@ -74,3 +74,18 @@ Basis Git `2a7878a` dengan perubahan lokal. Issue tetap terbuka.
   salah dan Inspector yang hilang atau dijalankan dua kali.
 - **NOT RUN** untuk G4 formal, deployment, pemulihan backup privat serta
   pengujian LIVE Hermes dan Muse. OAuth tetap tersedia selama transisi.
+
+## Issue lokal MCP-KEY-02 · Tes OAuth lokal setelah penutupan akses
+
+[G4 50593960252](https://github.com/milyarderpro/content-producer/actions/runs/50593960252)
+pada `9274a743f5a110078cc225fe052dfc152034d5c1` gagal di tahap database
+shard 1. Source, shard 2, 138 tes MCP dan Inspector lulus. Laporan aman
+tidak memuat nama tes gagal. Deployment ditahan.
+
+Reproduksi terisolasi menemukan bahwa baseline.test.ts masih mengharapkan
+metadata OAuth dengan HTTP 200 meski CR-064 menonaktifkan server OAuth lokal.
+Auth health mengembalikan 200. Metadata, otorisasi, token dan pendaftaran
+client masing-masing mengembalikan 404. Tes sekarang wajib memeriksa
+keempat penolakan tanpa mengikuti redirect, kesehatan Auth, batas Data API
+dan grant. Jumlah kasus tetap. Hook SQL bersama tetap diuji terpisah.
+Perubahan ini tidak mengubah Auth hosted. G4 baru wajib lulus sebelum rilis.

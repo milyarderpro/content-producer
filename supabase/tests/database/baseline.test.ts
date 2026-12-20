@@ -148,23 +148,25 @@ describe('Phase 2 Supabase local baseline', () => {
       Authorization: `Bearer ${anonKey}`,
     };
     const authHealth = await fetch(`${apiUrl}/auth/v1/health`);
-    const oauthDiscoveryResponse = await fetch(
-      `${apiUrl}/auth/v1/.well-known/oauth-authorization-server`,
-    );
-
     expect(authHealth.status).toBe(200);
-    expect(oauthDiscoveryResponse.status).toBe(200);
 
-    const oauthDiscovery: unknown = await oauthDiscoveryResponse.json();
-
-    if (!isJsonRecord(oauthDiscovery)) {
-      throw new Error('OAuth discovery returned a JSON value instead of an object.');
+    // CR-064 keeps Auth available but disables the local OAuth server.
+    for (const [method, route] of [
+      ['GET', '.well-known/oauth-authorization-server'],
+      ['GET', 'oauth/authorize'],
+      ['POST', 'oauth/token'],
+      ['POST', 'oauth/clients/register'],
+    ] as const) {
+      const response = await fetch(`${apiUrl}/auth/v1/${route}`, {
+        method,
+        redirect: 'manual',
+        ...(method === 'POST' && {
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }),
+      });
+      expect(response.status, `${method} ${route}`).toBe(404);
     }
-
-    expect(oauthDiscovery.authorization_endpoint).toBe(`${apiUrl}/auth/v1/oauth/authorize`);
-    expect(oauthDiscovery.token_endpoint).toBe(`${apiUrl}/auth/v1/oauth/token`);
-    expect(oauthDiscovery.registration_endpoint).toBe(`${apiUrl}/auth/v1/oauth/clients/register`);
-    expect(oauthDiscovery.code_challenge_methods_supported).toContain('S256');
 
     const apiProbe = await fetch(`${restUrl}/phase2_api_profile_probe?select=id`, {
       headers: { ...headers, 'Accept-Profile': 'api' },
