@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import fixture from '../../../tests/fixtures/trivia-editorial-v2.json' with { type: 'json' };
 import { createAuthenticatedTransport } from './transport.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -11,15 +12,13 @@ import {
   triviaConfig2,
   unicodeText,
 } from './editorial_schemas.ts';
-import { closeUnionWrapper, compactCatalogSchema, expandCatalogSchema } from './catalog_schema.ts';
+import { closeUnionWrapper, compactCatalogSchema, expandCatalogSchema } from './fixtures/catalog_schema.ts';
 const context = {
   requestId: 'editorial-fixture',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '22222222-2222-4222-8222-222222222222',
+  keyId: '22222222-2222-4222-8222-222222222222',
   workspacePublicId: fixture.saveInput.workspace_public_id,
-  accessToken: 'fixture-user-jwt',
-  supabaseUrl: 'https://invalid.example',
-  publishableKey: 'fixture-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const common = { request_schema_version: 1, workspace_public_id: context.workspacePublicId };
 const key = '99999999-9999-4999-8999-999999999999';
@@ -62,9 +61,9 @@ async function exact(name: string, args: object, output: object, params?: object
       check(String(url).endsWith('/rpc/' + name), 'wrong RPC');
       const h = new Headers(init?.headers);
       check(
-        h.get('Authorization') === 'Bearer fixture-user-jwt' &&
-          h.get('Content-Profile') === 'api' && h.get('apikey') === 'fixture-public-key',
-        'owner JWT/schema changed',
+        h.get('Authorization') === null &&
+          h.get('Content-Profile') === 'api' && h.get('apikey') === null,
+        'unexpected credentials or schema',
       );
       check(
         stable(JSON.parse(String(init?.body))) ===

@@ -49,7 +49,6 @@ const cancelOutput = envelope(
     replayed: z.boolean(),
   }),
 );
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 export const PLAN_RECOVERY_TOOL_NAMES = [
   'retry_content_plan_item',
   'replace_discarded_plan_item',
@@ -68,7 +67,6 @@ export function registerPlanRecoveryTools(server: McpServer, context?: RequestCo
       inputSchema: retryInput,
       outputSchema: retryOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -93,7 +91,6 @@ export function registerPlanRecoveryTools(server: McpServer, context?: RequestCo
       inputSchema: replacementInput,
       outputSchema: replacementOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -120,7 +117,6 @@ export function registerPlanRecoveryTools(server: McpServer, context?: RequestCo
       inputSchema: cancelInput,
       outputSchema: cancelOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

@@ -14,6 +14,8 @@ prosedur di bawah tetap bersyarat dan tidak memberi otorisasi baru.
 
 ## 1. Satu ringkasan versi, dengan sumber bukti yang jelas
 
+CR-064 sudah terpasang dalam versi transisi v42. Penutupan akses lama perlu G4 dan deploy tersendiri. Lihat [hasil pengujian](live-test/results.md) dan urutan penutupan di bagian akhir. Tabel berikut menyimpan riwayat rilis sebelumnya.
+
 Pemilik menyatakan project sudah digunakan di production. Source dan bukti lokal
 yang tersedia perlu dibedakan dari pemeriksaan live terbaru. Pembaruan runtime
 4 November 2026 dirangkum dalam [laporan cutover](../openspec/changes/archive/2026-11-05-cutover-trivia-v2-only/final-report.md)
@@ -97,9 +99,9 @@ perlu membuat plugin atau koneksi kedua.
   adalah legacy CR-020/044 (termasuk urutan focused OAuth/owner dan Inspector).
   **Setelah merge**, gunakan **CR-052 G4 release gate manual exact-SHA** dari
   `main` dengan committed exact config: source/frontend, dua stack terisolasi
-  (**satu reset per shard**), MCP **18 file/130 kasus**, Inspector **33 valid/33 invalid**
-  serta lima nama v1 absen/ditolak dan owner denial di shard 1, DB **33 file/238 kasus**
-  untuk kandidat CR-062 (angka cutover CR-059 sebelumnya historis),
+  (**satu reset per shard**), MCP **20 file/138 kasus**, Inspector **33 valid/33 invalid**
+  serta lima nama v1 absen/ditolak dan owner denial di shard 1, DB **35 file/242 kasus**
+  untuk kandidat CR-064 (angka cutover CR-059 sebelumnya historis),
   audit, migration history/DB lint, **advisors terpisah**, cleanup, dan
   **aggregate PASS** pada SHA final; cek URL serta report aman secara manual
   sesuai [prosedur §9](#9-release-gate-g4-manual-dan-rollback-issue-104).
@@ -167,12 +169,12 @@ pnpm exec supabase functions deploy --help
 Sesudah izin deployment function dan kompatibilitas database dikonfirmasi:
 
 ```sh
-pnpm exec supabase functions deploy mcp --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+pnpm exec supabase functions deploy mcp --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --use-api --import-map supabase/functions/deno.json
 ```
 
 Nama `mcp` ditulis eksplisit agar deployment tidak mencakup semua function.
 Flag gateway tersebut mempertahankan discovery/challenge aplikasi; middleware
-tetap memvalidasi owner OAuth. Jangan menambahkan `--prune`, mengganti mode auth,
+tetap memvalidasi API key dan owner. Jangan menambahkan `--prune`, mengganti mode auth,
 atau mengaktifkan grant pilot sebagai bagian tak tercatat dari deploy.
 
 Verifikasi versi/source bundle provider dan configuration, health/discovery,
@@ -198,7 +200,7 @@ Route `/phase-9-5` dan callback/pilot memiliki flag server-side tersendiri.
 Status OFF dalam catatan lama bukan bukti setting sekarang. Jangan mengaktifkan
 `PHASE95_ENABLED`/`PHASE95_WRITE_ENABLED` sebagai jalan pintas pengujian biasa.
 
-### Plugin PRIVATE
+### Plugin PRIVATE (historis, tidak diperlukan untuk MCP)
 
 Periksa kandidat/filelist/hash terhadap source, lalu ZIP yang benar-benar akan
 diunggah, manifest version, dan daftar 15 file kandidat CR-061 0.5.0 yang diizinkan
@@ -320,9 +322,9 @@ Lokal pada SHA sama **PASS 18m50s** seluruh tahap tetapi label
    `github.sha` dan `git rev-parse HEAD`. Actions harus memakai
    **committed exact config**, tanpa overlay.
 3. Terima release evidence hanya jika source/frontend, kedua
-   database shard 15+18 dan **aggregate PASS** di SHA tepat, report
-   lengkap dan hash cocok; untuk kandidat CR-062 total DB **33 file/238 kasus**
-   (15+18 file, 158+80 kasus) tanpa skipped, MCP **18 file/130 kasus**,
+   database shard 17+18 dan **aggregate PASS** di SHA tepat, report
+   lengkap dan hash cocok; untuk kandidat CR-064 total DB **35 file/242 kasus**
+   (17+18 file, 162+80 kasus) tanpa skipped, MCP **20 file/138 kasus**,
    Inspector **33 valid/33 invalid** + lima nama v1 absen/ditolak + owner denial.
    Angka cutover CR-059 33/132, 17/114 dan 31/31 tetap historis. Migration/history,
    DB lint **dan local security advisors terpisah**, audit katalog
@@ -364,7 +366,7 @@ Rilis/reset dan QA host berikutnya dibuktikan terpisah pada [laporan akhir
 cutover](../openspec/changes/archive/2026-11-05-cutover-trivia-v2-only/final-report.md); run gagal lama
 tetap FAIL.
 
-## Administrasi API Key CR-064 (kandidat lokal)
+## Administrasi API Key CR-064
 
 Acuan [MCP-KEY-01](decisions/2026-12-19-cr-064-mcp-api-key-access.md).
 Perintah ini memerlukan migration CR-064 dan otorisasi admin pada target.
@@ -401,3 +403,22 @@ client. Bila key bocor, cabut segera sebelum mengganti, tinjau riwayat
 berdasarkan ID publik dan pastikan sesi lama ditolak. Jika keluaran hilang
 atau koneksi terputus, periksa list dan cabut key yang tidak bisa dipulihkan
 sebelum menerbitkan ulang. Jangan memulihkan nilai key dari database.
+
+## CR-064 · Urutan penutupan akses lama
+
+Kandidat akhir memerlukan G4 baru pada SHA main yang tepat.
+Verifikasi backup dan pemulihan, lalu jadwalkan jendela pemeliharaan.
+Pasang Edge yang hanya menerima key. Segera terapkan migration penutupan
+33 RPC dengan `--skip-vault`. Verifikasi penolakan JWT di Edge dan akses
+langsung melalui Data API, serta uji ulang akses baca. Jika akses lama
+masih berhasil, hentikan rilis dan amankan jalur tersebut.
+
+Konfigurasi lokal mematikan OAuth server, registrasi dinamis dan hook.
+Jangan menjalankan config push menyeluruh pada proyek hosted. Inventaris
+20 Desember menemukan enam client OAuth dengan callback ChatGPT, lokal
+dan proyek. Periksa pemakai bersama dan kebutuhan sesi sebelum perubahan
+hosted. Hentikan pendaftaran khusus MCP dahulu, lepaskan referensi hook
+dari konfigurasi Auth, lalu verifikasi token dan refresh layanan lain.
+Pertahankan fungsi SQL selama masih dirujuk atau pemakainya belum jelas.
+Jangan hapus akun, sesi atau callback bersama. Simpan hasil per layanan
+terpisah dari deployment Edge.

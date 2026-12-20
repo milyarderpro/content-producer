@@ -131,13 +131,11 @@ export const TRIVIA_V2_TOOL_NAMES = [
 ] as const;
 export function registerTriviaV2Tools(server: McpServer, context?: RequestContext): void {
   if (!context) return;
-  const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
   server.registerTool('trivia_find_similar_facts_v2', {
     title: 'Find trivia facts v2',
     description: 'Find canonical matches from candidate sentences for a Page. Review all matches; incomplete results require replacing the candidate. No ontology or source metadata required.',
     inputSchema: findInput, outputSchema: findOutput,
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
-    _meta: { securitySchemes },
   }, (args) => invoke('trivia_find_similar_facts_v2', context,
     Object.fromEntries(Object.entries(args).map(([k, v]) => ['p_' + k, v])), findOutput));
   server.registerTool('save_post_v2', {
@@ -145,7 +143,6 @@ export function registerTriviaV2Tools(server: McpServer, context?: RequestContex
     description: 'Atomically save one reviewed draft with one source URL per fact and current catalog/config. No separate reservation. Read back with get_post; approval remains separate.',
     inputSchema: saveInput, outputSchema: writeOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    _meta: { securitySchemes },
   }, (args) => invoke('save_post_v2', context,
     Object.fromEntries(Object.entries(args).map(([k, v]) => ['p_' + k, v])), writeOutput));
   server.registerTool('revise_post_v2', {
@@ -153,7 +150,6 @@ export function registerTriviaV2Tools(server: McpServer, context?: RequestContex
     description: 'Revise v2 draft/ready content with current revision/hash and catalog/config. New editorial checks are required; ready returns to draft. Read back the same post.',
     inputSchema: reviseInput, outputSchema: writeOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-    _meta: { securitySchemes },
   }, (args) => invoke('revise_post_v2', context,
     Object.fromEntries(Object.entries(args).map(([k, v]) => ['p_' + k, v])), writeOutput));
 }

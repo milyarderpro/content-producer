@@ -33,7 +33,8 @@ const extra: Record<string, readonly [string, boolean, string]> = {
   RPC_RESPONSE_TOO_LARGE: ['The RPC response exceeded the size limit.', false, 'Reconcile the existing operation; provide the diagnostic ID for investigation.'],
   RPC_RESPONSE_INVALID: ['The RPC response did not match its contract.', false, 'Reconcile the existing operation; provide the diagnostic ID for investigation.'],
 };
-const access = new Set(['AUTH_REQUIRED', 'OWNER_ACCESS_REQUIRED', 'FORBIDDEN', 'PILOT_WRITE_LOCKED',
+// Retain classification for historical diagnostic records only.
+const access = new Set(['PILOT_WRITE_LOCKED', 'AUTH_REQUIRED', 'OWNER_ACCESS_REQUIRED', 'FORBIDDEN',
   'OAUTH_CLIENT_REQUIRED', 'TOKEN_INVALID', 'TOKEN_RESOURCE_MISMATCH']);
 const input = new Set(['VALIDATION_FAILED', 'CONFIG_SCHEMA_UNSUPPORTED', 'MODULE_VERSION_UNSUPPORTED',
   'CONFIG_INVALID', 'METRIC_DEFINITION_AMBIGUOUS', 'CONTENT_PAYLOAD_INVALID', 'CONTENT_RENDER_MISMATCH',

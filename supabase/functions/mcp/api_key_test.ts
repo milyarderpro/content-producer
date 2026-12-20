@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { safeInputFields } from './diagnostics.ts';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createMcpServer } from './server.ts';
@@ -8,15 +9,11 @@ const resource = 'https://unit.example/functions/v1/mcp';
 const owner = crypto.randomUUID(), workspace = crypto.randomUUID();
 const config = {
   resource,
-  issuer: resource,
-  jwksUrl: resource,
   ownerUserId: owner,
-  supabaseUrl: resource,
-  publishableKey: '',
 };
 const token = 'cp_' + crypto.randomUUID().replaceAll('-', '');
 const make = (open: () => Promise<KeySession>) =>
-  createEdgeHandler(config, undefined, undefined, open);
+  createEdgeHandler(config, open);
 function req(
   auth = 'Bearer ' + token,
   method = 'tools/list',
@@ -81,6 +78,10 @@ Deno.test('key catalog retains SDK contracts and profile without host login meta
   if (/openai\/profile|securitySchemes|oauth2/.test(body)) throw Error('host metadata');
   const tools =
     JSON.parse(body.split('\n').find((s) => s.startsWith('data: '))?.slice(6) ?? body).result.tools;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(tools.map(contract))));
+  const fingerprint = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,'0')).join('');
+  // Verified transition release ff0c6fa, 33 SDK names, schemas and annotations.
+  if (fingerprint !== '7fd1316c98d2817fd2b3e6cbdf93756949de7a1df59af799f3c145c6e51f9ce2') throw Error('release contract drift');
   if (tools.length !== 33) throw Error('catalog size');
   for (
     const n of [
@@ -96,10 +97,8 @@ Deno.test('key catalog retains SDK contracts and profile without host login meta
       requestId: 'fixture',
       actorUserId: owner,
       workspacePublicId: workspace,
-      oauthClientId: crypto.randomUUID(),
-      accessToken: '',
-      supabaseUrl: resource,
-      publishableKey: '',
+      keyId: crypto.randomUUID(),
+      keySession: fixtureSession, keyProfile: 'owner' as const,
     })
   );
   const raw = await (await ref.fetch(req())).text();

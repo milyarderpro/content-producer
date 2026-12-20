@@ -265,7 +265,6 @@ const insightsOutput = envelope(
       .max(50),
   }),
 );
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 const readAnnotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const writeAnnotations = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 export const POST_METRICS_TOOL_NAMES = [
@@ -286,7 +285,6 @@ export function registerPostMetricsTools(server: McpServer, context?: RequestCon
       inputSchema: recordInput,
       outputSchema: recordOutput,
       annotations: writeAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -313,7 +311,6 @@ export function registerPostMetricsTools(server: McpServer, context?: RequestCon
       inputSchema: historyInput,
       outputSchema: historyOutput,
       annotations: readAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -340,7 +337,6 @@ export function registerPostMetricsTools(server: McpServer, context?: RequestCon
       inputSchema: insightInput,
       outputSchema: insightsOutput,
       annotations: readAnnotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

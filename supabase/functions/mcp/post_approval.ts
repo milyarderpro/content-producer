@@ -118,7 +118,6 @@ const discardOutput = envelope(
     replayed: z.boolean(),
   }),
 );
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 export const POST_APPROVAL_TOOL_NAMES = [
   'approve_post',
   'revoke_post_approval',
@@ -137,7 +136,6 @@ export function registerPostApprovalTools(server: McpServer, context?: RequestCo
       inputSchema: approvalInput,
       outputSchema: approveOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -166,7 +164,6 @@ export function registerPostApprovalTools(server: McpServer, context?: RequestCo
       inputSchema: revokeInput,
       outputSchema: revokeOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -194,7 +191,6 @@ export function registerPostApprovalTools(server: McpServer, context?: RequestCo
       inputSchema: discardInput,
       outputSchema: discardOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

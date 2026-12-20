@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { PAGE_PLAN_TOOL_NAMES } from './page_plan.ts';
@@ -13,11 +14,9 @@ const now = '2026-10-13T12:00:00Z';
 const context: RequestContext = {
   requestId: '6.4-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'signed-user-jwt-fixture',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-anon-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 function assert(v: unknown, msg: string): asserts v {
   if (!v) throw new Error(msg);
@@ -221,7 +220,7 @@ Deno.test('6.4 Page/plan metadata survives the 6.11 expansion; no anonymous tool
   const text = await request('tools/list');
   assert(MCP_TOOL_COUNT === 33, 'cumulative registry count must be 36');
   for (const tool of PAGE_PLAN_TOOL_NAMES) assert(text.includes(tool), 'missing ' + tool);
-  assert((text.match(/"oauth2"/g) || []).length === 66, 'every tool has OAuth and mirror');
+    assert(!text.includes('oauth2'), 'legacy auth metadata');
   assert((text.match(/"openWorldHint":false/g) || []).length === 33, 'open world hint');
   assert((text.match(/"readOnlyHint":true/g) || []).length === 12, 'twelve read tools');
   assert((text.match(/"readOnlyHint":false/g) || []).length === 21, 'twenty-one writes');
@@ -229,12 +228,12 @@ Deno.test('6.4 Page/plan metadata survives the 6.11 expansion; no anonymous tool
     (text.match(/"destructiveHint":true/g) || []).length === 9,
     'update_page, cancel, two trivia correction, two post edit, discard and two published-history tools are destructive',
   );
-  assert(text.split('"openai/profile":true').length === 2, 'profile only');
+  assert(!text.includes('openai/profile'), 'no host profile');
   assert(text.includes('claim_content_plan_items'), '6.5 claim tool must be registered');
 });
 
 Deno.test(
-  '6.4 tools call only corresponding api RPC with owner-bound original JWT and unmodified write fields',
+  '6.4 tools call only corresponding api RPC with owner-bound no forwarded credentials and unmodified write fields',
   async () => {
     const original = globalThis.fetch;
     const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -244,8 +243,8 @@ Deno.test(
       assert(Object.hasOwn(payloads, name), 'unexpected RPC ' + name);
       const headers = new Headers(init?.headers);
       assert(url.endsWith('/rest/v1/rpc/' + name), 'must call one api RPC');
-      assert(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'original user JWT');
-      assert(headers.get('apikey') === context.publishableKey, 'only publishable key');
+      assert(headers.get('Authorization') === null, 'no user credentials');
+      assert(headers.get('apikey') === null, 'no publishable key');
       assert(headers.get('Content-Profile') === 'api', 'RPC api schema');
       assert(init?.method === 'POST' && init?.redirect === 'error', 'RPC mode');
       calls.push({ name, args: JSON.parse(String(init?.body)) });

@@ -63,7 +63,6 @@ jobs:
           mapfile -d '' -t files < <(git diff --name-only --no-renames --diff-filter=ACMRD -z "$base" HEAD)
           need_check="$all_checks"
           mcp_changed="$all_checks"
-          probe_changed="$all_checks"
           package_changed="$all_checks"
           backend_review="$all_checks"
           for file in "${files[@]}"; do
@@ -89,10 +88,6 @@ jobs:
                 mcp_changed=true ;;
             esac
             case "$file" in
-              supabase/functions/mcp-probe/*|supabase/functions/deno.json|supabase/functions/deno.lock|supabase/config.toml|.deno-version|package.json|pnpm-lock.yaml|.github/workflows/*|.github/actions/*)
-                probe_changed=true ;;
-            esac
-            case "$file" in
               plugin/*|scripts/plugin-*.ts|scripts/package-plugin.ts|scripts/verify-plugin-candidate.ts|tests/plugin-*.test.ts|plans/tool-inventory.md|plans/trivia-content-dna.md|package.json|pnpm-lock.yaml|.github/workflows/*|.github/actions/*)
                 package_changed=true ;;
             esac
@@ -104,7 +99,6 @@ jobs:
           {
             echo "need_check=$need_check"
             echo "mcp_changed=$mcp_changed"
-            echo "probe_changed=$probe_changed"
             echo "package_changed=$package_changed"
             echo "backend_review=$backend_review"
           } >> "$GITHUB_OUTPUT"
@@ -128,23 +122,13 @@ jobs:
         run: pnpm run verify-migrations
 
       - uses: denoland/setup-deno@v2
-        if: steps.changes.outputs.mcp_changed == 'true' || steps.changes.outputs.probe_changed == 'true'
+        if: steps.changes.outputs.mcp_changed == 'true'
         with:
           deno-version: '>=2.9.7 <3'
 
-      - name: Focused MCP OAuth and protocol regressions
+      - name: Focused MCP API key and protocol regressions
         if: steps.changes.outputs.mcp_changed == 'true'
         run: pnpm run test:mcp
-
-      - name: Isolated anonymous probe regressions
-        if: steps.changes.outputs.probe_changed == 'true'
-        working-directory: supabase/functions
-        run: |
-          set -euo pipefail
-          deno fmt --check mcp-probe
-          deno lint mcp-probe
-          deno check mcp-probe/index.ts mcp-probe/handler_test.ts
-          deno test mcp-probe/handler_test.ts
 
       - name: Validate package source and actual candidate
         if: steps.changes.outputs.package_changed == 'true'

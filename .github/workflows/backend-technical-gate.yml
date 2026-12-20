@@ -82,8 +82,8 @@ jobs:
         id: reset
         run: pnpm run supabase:reset > "$RUNNER_TEMP/backend-reset.log" 2>&1
 
-      - name: Focused OAuth and owner regressions
-        id: oauth_owner
+      - name: Focused API key and owner regressions
+        id: key_owner
         run: pnpm run test:mcp
 
       - name: Catalog and clean fixture baseline before Inspector
@@ -139,7 +139,7 @@ jobs:
           INSTALL_RESULT: ${{ steps.install.outcome }}
           START_RESULT: ${{ steps.start.outcome }}
           RESET_RESULT: ${{ steps.reset.outcome }}
-          OAUTH_RESULT: ${{ steps.oauth_owner.outcome }}
+          KEY_RESULT: ${{ steps.key_owner.outcome }}
           BEFORE_RESULT: ${{ steps.audit_before.outcome }}
           INSPECTOR_RESULT: ${{ steps.inspector.outcome }}
           AFTER_RESULT: ${{ steps.audit_after.outcome }}
@@ -161,7 +161,7 @@ jobs:
             echo "| Install/CLI | $INSTALL_RESULT |"
             echo "| Start lokal | $START_RESULT |"
             echo "| Satu reset | $RESET_RESULT |"
-            echo "| OAuth/owner | $OAUTH_RESULT |"
+            echo "| API key/owner | $KEY_RESULT |"
             echo "| Audit awal | $BEFORE_RESULT |"
             echo "| Inspector/cross-owner | $INSPECTOR_RESULT |"
             echo "| Audit setelah Inspector | $AFTER_RESULT |"

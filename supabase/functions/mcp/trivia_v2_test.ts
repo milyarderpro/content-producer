@@ -1,11 +1,11 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import { postPackage } from './post_base.ts';
 import { contentV2, sourceUrlV2 } from './trivia_v2.ts';
 import { single, reviseRequest, reviseResponse, configTime, id } from '../../../tests/fixtures/trivia-draft-v2.ts';
 
-const context = { requestId: 'p6-fixture', actorUserId: id(10), oauthClientId: id(11),
-  workspacePublicId: id(1), accessToken: 'fixture-user-jwt',
-  supabaseUrl: 'https://invalid.example', publishableKey: 'fixture-public-key' };
+const context = { requestId: 'p6-fixture', actorUserId: id(10), keyId: id(11),
+  workspacePublicId: id(1), keySession: fixtureSession, keyProfile: 'owner' as const, };
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
 }
@@ -23,7 +23,7 @@ async function call(name: string, args: object) {
   const text = await response.text();
   return JSON.parse(text.includes('data: ') ? text.split('data: ')[1].split('\n')[0] : text);
 }
-Deno.test('P6 v2 Read/save/revise use exact versioned RPC mapping and original owner JWT', async () => {
+Deno.test('P6 v2 Read/save/revise use exact versioned RPC mapping and no owner credentials', async () => {
   const original = globalThis.fetch;
   const examples = [
     ['trivia_find_similar_facts_v2', single.findRequest, single.findResponse],
@@ -37,7 +37,7 @@ Deno.test('P6 v2 Read/save/revise use exact versioned RPC mapping and original o
         calls++;
         check(String(_url).endsWith('/rpc/' + tool), 'wrong RPC');
         const headers = new Headers(init?.headers);
-        check(headers.get('Authorization') === 'Bearer fixture-user-jwt', 'JWT substituted');
+        check(headers.get('Authorization') === null, 'JWT substituted');
         check(headers.get('Content-Profile') === 'api', 'wrong schema');
         const params = JSON.parse(String(init?.body));
         check(stable(params) === stable(Object.fromEntries(

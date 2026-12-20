@@ -21,14 +21,14 @@ menjelaskan perubahan; angka baseline/cutover berikut tetap historis, bukan vers
 ## 1. Produk ini membantu pekerjaan apa?
 
 Content Producer membantu pemilik menyiapkan konten trivia Facebook melalui
-percakapan ChatGPT. Hasilnya berupa draft yang tersimpan, copy untuk Canva,
+percakapan dengan agen AI. Hasilnya berupa draft yang tersimpan, copy untuk Canva,
 caption, hashtag, bukti sumber, serta catatan pemeriksaan dan persetujuan.
 Pemilik juga dapat menyimpan rencana beberapa konten dan mencatat performa
 post yang sudah benar-benar dipublikasikan.
 
 Pembagian pekerjaannya:
 
-- **ChatGPT** memahami permintaan, meneliti sumber melalui kemampuan host,
+- **Agen AI** memahami permintaan, meneliti sumber melalui kemampuan host,
   menilai kesamaan makna fakta, menulis copy, dan memberikan penilaian editorial.
 - **Backend** menjaga identitas, kepemilikan data, kontrak, transaksi,
   aturan penggunaan ulang fakta, revision, serta bukti pemeriksaan.
@@ -42,37 +42,16 @@ Facebook. Backend tidak memanggil OpenAI API untuk membuat konten.
 
 ## 2. Gambaran hubungan komponen
 
-```text
-Pemilik ↔ ChatGPT + plugin PRIVATE
-                  │
-                  │ MCP melalui HTTP + token owner OAuth
-                  ▼
-          Supabase Edge Function mcp
-          auth → transport → registry → handler tool
-                  │
-                  │ PostgREST, schema api, token pengguna yang sama
-                  ▼
-          api.<nama_tool> di PostgreSQL
-                  │
-                  ├─ validator, transaksi, locks, dan helper internal
-                  └─ tabel bisnis + RLS + riwayat operasi
-
-Browser pemilik → auth-frontend → Supabase Auth → login/consent OAuth
-
-Riset sumber, pengolahan Canva, dan publikasi Facebook terjadi di luar backend.
-```
-
-Tiga bagian yang dapat berubah atau dirilis secara terpisah adalah paket plugin,
-Edge Function beserta migration database, dan frontend autentikasi. Commit source
-baru tidak membuktikan ketiganya sudah terpasang. Nomor versi paket, versi service,
-nomor deployment Edge, dan SHA memiliki arti berbeda.
+Pemilik memilih agen dan profil key. Agen mengirim permintaan MCP melalui
+HTTPS. Edge memverifikasi key, lalu dispatcher privat menjalankan RPC
+sesuai izin dan workspace. Instruksi editorial berada di sisi agen.
 
 ## 3. Peta direktori dan tanggung jawab
 
 | Lokasi                                           | Peran saat ini                                                                         | Mulai membaca dari                                                                                                                                                                 |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugin/`                                        | Manifest, mapping app, dan instruksi yang dibaca ChatGPT saat menjalankan alur konten  | [SKILL.md](../plugin/skills/content-producer/SKILL.md) dan [plugin.json](../plugin/plugin.json)                                                                                    |
-| `supabase/functions/mcp/`                        | HTTP, OAuth/owner, transport MCP, schema input/output, dan adapter ke RPC              | [index.ts](../supabase/functions/mcp/index.ts), lalu `edge.ts`, `http.ts`, `registry.ts`                                                                                           |
+| `plugin/`                                        | Paket ChatGPT historis, terpisah dari server  | [SKILL.md](../plugin/skills/content-producer/SKILL.md) dan [plugin.json](../plugin/plugin.json)                                                                                    |
+| `supabase/functions/mcp/`                        | HTTP, API key/owner, transport MCP, schema input/output, dan adapter ke RPC              | [index.ts](../supabase/functions/mcp/index.ts), lalu `edge.ts`, `http.ts`, `registry.ts`                                                                                           |
 | `supabase/migrations/`                           | Riwayat pembentukan tabel, validator, RPC, izin, dan aturan transaksi                  | Nama fungsi `api.<nama_tool>` dan helper yang dipanggilnya; periksa juga migration lanjutan                                                                                        |
 | `supabase/tests/database/`                       | Regresi database melalui jalur RPC, concurrency, izin, serta aturan bisnis             | Test dengan nama domain yang sedang diubah                                                                                                                                         |
 | `auth-frontend/`                                 | Halaman login, consent/deny, logout, dan pesan kesalahan aman                          | [src/app.js](../auth-frontend/src/app.js), `auth.js`, `routes.js`, `vercel.json`                                                                                                   |
@@ -89,43 +68,11 @@ dinamis di `_shared/modules/`.
 
 ## 4. Perjalanan satu pemanggilan tool
 
-1. [index.ts](../supabase/functions/mcp/index.ts) memasang `createEdgeHandler()`.
-2. [edge.ts](../supabase/functions/mcp/edge.ts) membedakan health, metadata,
-   discovery, dan permintaan terautentikasi. Jalur bisnis normal melewati
-   middleware OAuth dan pengguna.
-3. [auth.ts](../supabase/functions/mcp/auth.ts) memeriksa claims yang relevan:
-   issuer, audience tepat ke resource MCP, waktu token, scope `openid email`,
-   `client_id`, serta owner yang dikonfigurasi. Identitas tidak diambil dari
-   argumen tool.
-4. [http.ts](../supabase/functions/mcp/http.ts) menyelesaikan workspace owner
-   aktif sebelum `tools/list` atau `tools/call` terautentikasi. Context permintaan
-   membawa token pengguna dan scope workspace; context dibuat per permintaan.
-5. [transport.ts](../supabase/functions/mcp/transport.ts) menghubungkan request
-   dengan [server.ts](../supabase/functions/mcp/server.ts). Registry memasang 33
-   tool dari 11 kelompok handler.
-6. Handler memvalidasi input dengan Zod, lalu memetakan nama field MCP menjadi
-   parameter RPC berawalan `p_`.
-7. `invoke()` dalam [foundation.ts](../supabase/functions/mcp/foundation.ts)
-   memanggil `/rest/v1/rpc/<nama_tool>` pada schema `api`, memakai token pengguna
-   yang sama. Jalur OAuth ini tidak menggantinya dengan service-role key.
-8. RPC menjaga aturan domain dan perubahan atomik. Hasil dibatasi ukuran,
-   divalidasi lagi terhadap schema output, disaring dari field privat, lalu
-   dikembalikan melalui `structuredContent` atau error aman.
-
-**MCP tetap tipis:** logika baru tentang eligibility fakta, perpindahan status,
-atau konsistensi beberapa tabel tidak diletakkan sebagai business SQL dalam
-handler. Validasi bentuk di MCP melengkapi, bukan menggantikan, validasi database.
-
-### Discovery bukan akses data bisnis
-
-Jalur default OAuth mengizinkan discovery protokol anonim tertentu, termasuk
-`initialize` dan `tools/list`, agar host dapat mengenali layanan. Katalog tersebut
-dibangun tanpa identitas atau credential nyata. Pemanggilan bisnis `tools/call`
-tetap membutuhkan otorisasi; melihat nama tool tidak memberikan akses datanya.
-
-Sebagian respons tantangan autentikasi tool memakai HTTP 200 dengan
-`isError: true`. Karena itu HTTP 200 saja bukan bukti operasi sukses.
-`GET /health` juga bukan MCP tool dan tidak membuktikan seluruh alur database sehat.
+1. Edge memerlukan Bearer key sejak initialize, termasuk untuk daftar tool.
+2. Server memeriksa owner dan workspace aktif. Profil read dapat melihat 33
+   descriptor dan menjalankan 12 tool baca. Profil owner juga dapat menulis.
+3. Handler memeriksa input. Dispatcher memeriksa kembali key sebelum
+   menjalankan operasi di database. RLS dan aturan domain tetap berlaku.
 
 ## 5. Susunan data dan batas keamanan
 
@@ -141,42 +88,14 @@ ditentukan. Role `content_producer_api_owner` memiliki kewenangan terbatas; deta
 privilege fungsi dan helper tetap harus dilihat pada migration dan audit katalog.
 Keberadaan RLS tidak menjadi alasan membuka grant langsung ke tabel atau helper.
 
-Pengaturan `[functions.mcp] verify_jwt=false` membuat discovery dan challenge dapat
-mencapai middleware aplikasi. Pengaturan itu **bukan** penghapusan validasi token
-atau izin untuk menjalankan tool bisnis tanpa owner.
+Gateway memakai `verify_jwt=false` agar Edge menangani API key.
+Migration 20261220120000 menutup akses langsung ke 33 RPC bisnis bagi
+caller Data API, termasuk pengguna dengan JWT yang valid.
 
-Alur owner mengacu pada
-[CR-017](decisions/2026-10-14-phase-6-batch-a-owner-workspace-reconciliation.md),
-[CR-042](decisions/2026-10-20-phase-10-oauth-route-and-mode.md), dan
-[CR-043](decisions/2026-10-20-phase-10-oauth-tool-call-owner-context.md).
-Hook audience OAuth dijelaskan pada
-[CR-021](decisions/2026-10-16-phase-9-5-supabase-oauth-resource-audience.md).
+## 6. Layanan autentikasi terpisah
 
-## 6. Frontend autentikasi dan komponen pendukung
-
-Frontend adalah aplikasi statis dengan JavaScript browser dan CSS. Build pada
-[scripts/build.mjs](../auth-frontend/scripts/build.mjs) menyalin aset dan memasukkan
-hanya dua konfigurasi publik yang diizinkan: `VITE_SUPABASE_URL` dan
-`VITE_SUPABASE_PUBLISHABLE_KEY`.
-
-[auth.js](../auth-frontend/src/auth.js) menggunakan API publik Auth; sesi browser
-disimpan di `sessionStorage` per tab. [routes.js](../auth-frontend/src/routes.js)
-menjaga `authorization_id` dan tujuan redirect. Persetujuan koneksi OAuth berbeda
-dari persetujuan editorial atas suatu post.
-
-Komponen historis berikut masih mempunyai referensi source dan perlu dikenali:
-
-- `auth-frontend/api/phase-9-5/` beserta route UI terkait adalah client uji
-  OAuth/pilot dengan flag server-side tersendiri; bukan dashboard produk.
-- `supabase/functions/mcp-probe/` adalah probe terpisah; jangan memasukkannya
-  ke hitungan 31 tool bisnis aktif setelah cutover.
-- `MCP_AUTH_MODE=fixed-pilot` adalah pilihan rollback server-side eksplisit,
-  bukan jalur default. `pilot_db.ts` dan helper write-nya masih diimpor.
-- `supabase/functions/batch_a_server.ts` adalah host pengujian lokal yang dipakai
-  harness HTTP/Inspector, bukan entrypoint deployment `mcp`.
-
-Status komponen tersebut di production belum diperiksa pada task dokumentasi ini.
-Menghapusnya merupakan keputusan terpisah, bukan efek samping mengganti nama fase.
+Frontend OAuth dan fungsi hook dipertahankan untuk kemungkinan pemakai
+bersama. Keduanya tidak diperlukan agen. Lihat [inventaris CR-064](decisions/2026-12-19-cr-064-inventory.md).
 
 ## 7. Menemukan tempat perubahan fitur
 
@@ -237,13 +156,13 @@ pada `ca5c43597af97c95ea9eaa87876237fd2d45e10c`,
 [CR-052](decisions/2026-10-29-cr-052-full-backend-gate-equivalence.md)
 menetapkan `.github/workflows/backend-gate-candidate.yml` sebagai gate rilis
 **manual exact final SHA `main`**: source, dua shard database terisolasi
-15+18 (33 file/238 kasus untuk kandidat CR-062) dan aggregate PASS;
+17+18 (35 file/242 kasus untuk kandidat CR-064) dan aggregate PASS;
 46 file/221 kasus merupakan inventaris historis. CR-020/044 tetap mengikat
 kontrol keamanan. Gate tidak otomatis diwajibkan branch protection;
 `backend-technical-gate.yml`/`pnpm run test-all` adalah legacy/rollback.
 Lihat [testing](testing.md) dan [operations](operations.md).
 
-## Jalur key CR-064 selama transisi (kandidat)
+## Jalur key CR-064 (kandidat akhir)
 
 ```text
 Header Bearer cp_... -> Edge -> digest SHA-256 + owner dari konfigurasi
@@ -260,4 +179,4 @@ dari auth.uid(), status blokir dan penghapusan akun. Workspace wajib aktif.
 Role guard tidak bisa membaca auth.users langsung. Lock key berlaku sampai
 transaksi selesai sehingga pencabutan berlaku untuk request berikutnya.
 Setiap pemanggilan bisnis memeriksa key lagi, tanpa cache identitas.
-Jalur JWT lama masih menggunakan PostgREST. Lihat [izin DB](../supabase/README.md).
+Lihat [izin DB](../supabase/README.md).

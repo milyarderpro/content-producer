@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import * as z from 'npm:zod@4.3.6';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { registerTools } from './registry.ts';
@@ -7,9 +8,8 @@ import { diagnosticFailure } from './diagnostics.ts';
 import { errorTaxonomy } from '../../../tests/fixtures/tool-errors-v2.ts';
 
 const id = '11111111-1111-4111-8111-111111111111';
-const context = { requestId: 'p6-diagnostics', actorUserId: id, oauthClientId: id,
-  workspacePublicId: id, accessToken: 'private-fixture-token', supabaseUrl: 'https://invalid.example',
-  publishableKey: 'fixture-public-key' };
+const context = { requestId: 'p6-diagnostics', actorUserId: id, keyId: id,
+  workspacePublicId: id, keySession: fixtureSession, keyProfile: 'owner' as const, };
 const tools: Array<{ name: string; read: boolean }> = [];
 registerTools({ registerTool(name: string, config: { annotations: { readOnlyHint: boolean } }) {
   tools.push({ name, read: config.annotations.readOnlyHint });

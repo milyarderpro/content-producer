@@ -103,7 +103,7 @@
           "status": "mandatory"
         },
         {
-          "path": "supabase/functions/mcp/oauth_production_test.ts",
+          "path": "supabase/functions/mcp/legacy_denial_test.ts",
           "status": "mandatory"
         },
         {
@@ -111,7 +111,7 @@
           "status": "mandatory"
         },
         {
-          "path": "supabase/functions/mcp/pilot_db_test.ts",
+          "path": "supabase/functions/mcp/key_permissions_test.ts",
           "status": "mandatory"
         },
         {

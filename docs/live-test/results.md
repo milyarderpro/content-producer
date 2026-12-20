@@ -1,4 +1,16 @@
 # Log hasil — Content Producer Live Test & Fix
+## CR-064 · Kandidat akhir API key
+
+Uji manual Hermes dilakukan pemilik sesudah deployment online terverifikasi.
+Periksa 33 nama tool, profil, workspace dan daftar Page dengan key baca.
+Ulangi pemeriksaan HTTPS independen dan penolakan akses lama secara terpisah.
+Muse dilewati sesuai keputusan pemilik. Prosedur plugin dan OAuth lama
+dipertahankan sebagai riwayat.
+
+**CI/FIXTURE lokal PASS** untuk instalasi bersih, 224 tes source, 19 frontend,
+138 MCP, Inspector 33 valid dan 33 invalid, penolakan lima nama v1 dan
+akses lintas akun, smoke HTTP dan audit 99 migrasi tanpa sisa fixture.
+**LIVE kandidat akhir NOT RUN**. Hasil v42 di bawah hanya untuk versi transisi.
 
 > Snapshot publik disanitasi: identifier QA/release dan tautan ChatGPT privat memakai alias. Isi naskah, skor, revision, content hash dan verdict dipertahankan. Hash fixture yang tercantum adalah hash bukti asli lokal; hash snapshot publik ada pada [indeks redaksi](../editorial/reference-dna-public-evidence.md).
 
@@ -6,6 +18,56 @@
 
 Dokumen ini menyimpan **hasil kampanye historis v1** dan bukti LIVE v2 terbaru
 secara terpisah. Satu E2E v2 PASS tidak membuktikan seluruh 31 tool diuji LIVE. Simpan bukti yang telah disanitasi, tool input/output yang relevan dan tautan diskusi di GitHub Issue; jangan menyimpan akses token, OAuth client secret, reservation token atau kredensial.
+
+## CR-064 · Rilis transisi API key · 20 Desember 2026
+
+[PR #151](https://github.com/milyarderpro/content-producer/pull/151) masuk ke main
+pada `ff0c6fa8ada2da038d303cdc8761b62b377c357d`.
+[CI PR](https://github.com/milyarderpro/content-producer/actions/runs/50572280778)
+dan [G4 manual exact-config](https://github.com/milyarderpro/content-producer/actions/runs/50572934876)
+**PASS**. Aggregate dan pemeriksaan ulang tiga laporan cocok. Dua shard
+menjalankan 162 + 80 kasus DB, MCP 138 kasus, Inspector 33 valid dan
+33 invalid, lima penolakan v1 dan owner denial.
+
+Backup privat mencakup schema dan data aplikasi, history, ID akun serta
+source Edge v40. Pemulihan memakai 94 migrasi acuan dan ID akun pengganti
+tanpa kredensial Auth pada DB terisolasi. Pembanding 19 tabel dan history
+cocok. Keempat migrasi berhasil diterapkan di simulasi dengan data lama
+tetap cocok. Ini tidak menguji pemulihan Auth, secret atau Storage.
+
+**Deployment transisi PASS.** Setelah dry-run, 98 migrasi online sesuai
+source, sembilan bagian katalog sesuai pin, data lama 19 tabel tetap cocok.
+Security advisors tetap melaporkan 33 fungsi yang tersedia bagi authenticated
+selama transisi dan satu peringatan proteksi password bocor. Tidak ada
+peringatan baru. Bundling awal gagal saat import map tidak ditemukan.
+Deploy ulang hanya fungsi mcp dengan `--import-map supabase/functions/deno.json`
+berhasil. Edge v42 ACTIVE, 27 file TypeScript yang terpasang dan deno.json
+cocok byte per byte dengan commit. Health 200 dan key palsu 401.
+
+**Pemeriksaan HTTPS independen PASS.** Dengan masing-masing dari dua key
+read, initialize, daftar tepat 33 tool, profil owner dan workspace berhasil
+tanpa browser. Tidak ada operasi tulis konten. Pemilik menerima satu agent eksternal dan satu client independen sebagai syarat koneksi sebelum tahap 6.
+
+| Client pemilik | Versi | Initialize | 33 tool | Profil | Workspace | Tanpa browser |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hermes | Belum dicatat | PASS (tersirat) | PASS | PASS | PASS | PASS |
+| Client HTTPS independen | Pemeriksaan rilis v42 | PASS | PASS | PASS | PASS | PASS |
+| Muse | Tidak diuji | SKIPPED | SKIPPED | SKIPPED | SKIPPED | SKIPPED |
+
+**Muse · SKIPPED atas keputusan pemilik.** Aplikasi Muse belum diuji.
+Pemeriksaan independen memakai key baca yang dialokasikan untuk Muse juga
+berhasil, tetapi kompatibilitas aplikasi tetap belum diketahui. Untuk rilis
+akhir, ulangi verifikasi Hermes dan client HTTPS independen.
+
+**Hermes · PASS LIVE untuk akses baca.** Pemilik mengonfirmasi koneksi lewat
+`mcp-remote` dan hasil yang sesuai tanpa browser. Keberhasilan inisialisasi
+disimpulkan dari koneksi, penemuan tool dan tiga panggilan yang berhasil.
+Respons mentah `initialize` dan versi Hermes tidak disertakan. Setelah awalan
+`mcp__content_producer__` dilepas, 33 nama cocok dengan registry rilis.
+`get_account_profile` dan `get_workspace_context` mengembalikan akun dan
+workspace yang diharapkan. `list_pages` menampilkan tujuh Page aktif tanpa
+halaman lanjutan, sesuai jumlah pada workspace. Tidak ada operasi tulis.
+Laporan ini membuktikan tiga panggilan baca dan penemuan 33 tool.
 
 ## Hasil yang telah dinilai
 

@@ -1,6 +1,6 @@
 {
-  "migrationCount": 98,
-  "manifestSha256": "0b940cba328d38127996a9d44e18d91b3f06ae914808a8869b9816bf5e39647f",
+  "migrationCount": 99,
+  "manifestSha256": "ba1b6ea6e98934ef71335b277afb6a779611403e024e609bb49f56b42b68ef67",
   "sections": {
     "columns": "a7fae2ca4ff20e39c3c89eb45dd8d1455126823a2fa52a07507e22a848b30784",
     "indexes": "7883ff879edf4ccf9dd41a9457ea4b3e8d603739df9a3b56d6baa735d245bf0a",
@@ -8,7 +8,7 @@
     "schemas": "e3260abcd87cba7da94ac57b83f41dda7e9b5ec7d39304e63950fd452d5aea68",
     "policies": "18d177f3c3c82e08a03467d3f3ff0fd74da8a31e705f76bc6a32122a20220bba",
     "triggers": "aff19562fb42ffe1a1e76adf5252865b934d60d669f359eaf97db52a3bab6518",
-    "functions": "16eaded92d568b55c0f38bb2835de5445c76b5c6be73cf4e1e0405974dd8fa85",
+    "functions": "d4942cf1074bef5653af6e1a12dff915751cb690f7a3bd0a0dde85ae97d98160",
     "constraints": "4055826a4814bfaa3a1e023a81fa656587eb240aa00544c3e0e490639549698a",
     "default_acls": "a5f31e9a7ac14f87130649eac305fc0208fd956371b20d2203e880a9b1055e80"
   }

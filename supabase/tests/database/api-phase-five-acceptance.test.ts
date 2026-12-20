@@ -28,7 +28,7 @@ describe('5.9 phase-wide public surface and scope acceptance', () => {
       );
     const a = JSON.parse(sql(auditSql)) as Record<string, unknown>;
     expect(a.api_function_count).toBe(33);
-    expect(a.authenticated_api_execute_count).toBe(33);
+    expect(a.authenticated_api_execute_count).toBe(0);
     expect(a.business_table_count).toBe(20);
     expect(a.rls_enabled_table_count).toBe(20);
     expect(a.overloaded_api_count).toBe(0);

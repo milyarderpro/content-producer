@@ -9,7 +9,7 @@ production terkini; bukti versi dicatat di [operations](../docs/operations.md).
 
 - `migrations/`: riwayat schema, validator, helper, RPC, RLS, dan grant. Pertahankan
   migration yang sudah diterapkan; perubahan berikutnya memakai file baru.
-- `functions/mcp/`: entrypoint aktif, default owner OAuth, transport, schema,
+- `functions/mcp/`: entrypoint aktif, API key dan owner, transport, schema,
   serta handler tipis yang meneruskan operasi ke RPC `api`.
 - `functions/deno.json` dan `deno.lock`: dependency/runtime Edge yang dikunci.
 - `tests/database/` dan `tests/fixtures/`: regresi serta fixture lokal.
@@ -20,9 +20,10 @@ memungkinkan discovery/challenge mencapai middleware aplikasi, yang tetap
 memeriksa token, owner, dan workspace. Schema bisnis Data API adalah `api`;
 lokasi tabel di `public` bukan izin caller membaca tabel langsung.
 
-Probe `functions/mcp-probe/`, helper rollback fixed-pilot, dan host test lokal
-`functions/batch_a_server.ts` mempunyai tujuan terpisah. Status hosted atau
-penghapusannya memerlukan penelusuran sendiri; bukan alasan melemahkan auth.
+Host loopback `functions/batch_a_server.ts` menjalankan Edge untuk tes lokal.
+Migration 20261220120000 menutup akses langsung ke 33 RPC bisnis bagi
+anon, authenticated, service_role dan cp_mcp_edge. Dispatcher memanggilnya
+melalui cp_mcp_guard.
 
 ## Panduan kerja
 

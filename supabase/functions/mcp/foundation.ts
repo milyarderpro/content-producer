@@ -1,13 +1,9 @@
 // Phase 6.3: read-only MCP facade over the frozen Phase 5 api RPC contracts.
-// No business rules or service-role RPC bypass; CR-032 uses a scoped pilot DB adapter.
 import * as z from 'npm:zod@4.3.6';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { AuthRejection, type RequestContext } from './auth.ts';
 import { unicodeText, triviaConfig2, editorialRules, editorialTime, generationEditorialContext, readPlanContext } from './editorial_schemas.ts';
 import { triviaConfig, workspaceSettings } from './schemas.ts';
-import { executePilotRpc } from './pilot_db.ts';
-import { isApprovedMan02CreatePage } from './pilot_write.ts';
-import { isApprovedPilot104Write } from './pilot_write_10_4.ts';
 import { diagnosticFailure, normalizeDiagnosticCode } from './diagnostics.ts';
 
 const publicId = z
@@ -19,14 +15,9 @@ const timestamp = z.string().datetime({ offset: true });
 const cursor = z.string().min(1).max(512);
 const version = z.literal(1);
 const common = { request_schema_version: version, workspace_public_id: publicId };
-// ChatGPT calls the designated profile tool with {}. Keep the versioned RPC
-// contract behind this MCP-only adapter.
+// The profile tool accepts {} and supplies the RPC version internally.
 const profileInput = z.strictObject({});
-const workspaceInput = z.strictObject(common);
-// OAuth profile must contain ONLY documented identity fields, so bootstrap
-// the workspace with an authenticated context read that resolves its owner
-// scope on the server. Keep the existing No-auth input unchanged.
-const oauthWorkspaceInput = z.strictObject({
+const workspaceInput = z.strictObject({
   request_schema_version: version.optional(),
   workspace_public_id: publicId.optional(),
 });
@@ -90,13 +81,7 @@ const profileFields = {
   name: z.string().min(1).max(120).optional(),
   nickname: z.string().min(1).max(120).optional(),
 };
-const oauthProfileOutput = z.strictObject(profileFields);
-// CR-032 No-auth workspace discovery is kept byte-compatible with the old
-// pilot contract; only OAuth's marked profile uses OpenAI's closed shape.
-const pilotProfileOutput = z.strictObject({
-  ...profileFields,
-  workspace_public_id: publicId, // CR-032 No-auth workspace bootstrap only
-});
+const profileOutput = z.strictObject(profileFields);
 const moduleCatalog = z.strictObject({
   niche_key: nicheKey,
   display_name: z.string(),
@@ -202,17 +187,11 @@ const contextOutput = response(z.union([legacyContextData,legacyContextData.exte
   context_version:z.strictObject({page_updated_at:editorialTime,config_updated_at:editorialTime}),
 })]));
 
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 const annotations = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 const safeErrors = {
   EDITORIAL_CATALOG_CONFLICT: ['The editorial catalog changed.', false, 'Read the editorial catalog from the first page, review the intended change, and use its current revision for a new operation. Reconcile an uncertain write before changing its original key or payload.'],
   EDITORIAL_DEFINITION_UNAVAILABLE: ['The editorial reference is unavailable for this selection.', false, 'Read exact references in the current workspace and review active alternatives. Keep existing valid bindings; do not switch Page/profile or publish a definition without owner instructions.'],
-  AUTH_REQUIRED: ['Connection authentication is required.', false, 'Relink the account.'],
-  PILOT_WRITE_LOCKED: [
-    'Pilot business writes are disabled during Phase 10.1.',
-    false,
-    'Obtain action-specific owner approval at MAN-02 before enabling business writes.',
-  ],
+  AUTH_REQUIRED: ['Connection authentication is required.', false, 'Check the configured API key.'],
   OWNER_ACCESS_REQUIRED: [
     'Only the connected workspace owner may access this resource.',
     false,
@@ -443,7 +422,6 @@ const safeErrors = {
     'Retry when the service recovers.',
   ],
 } as const;
-type SafeError = keyof typeof safeErrors;
 
 const sourceDiagnosticMessages = {
   SOURCE_METADATA_INVALID: 'Source metadata is incomplete or invalid.',
@@ -491,9 +469,6 @@ function reviewFieldError(details: unknown): ReviewFieldError | null {
 function failure(tool: string, code: string, stage: 'auth' | 'output') {
   return diagnosticFailure(tool, 1, code, stage, safeErrors, { dispatched: stage === 'output' });
 }
-function isSafeError(text: unknown): text is SafeError {
-  return typeof text === 'string' && Object.prototype.hasOwnProperty.call(safeErrors, text);
-}
 function forbiddenOutputKeys(
   value: unknown,
   allowClaimToken = false,
@@ -539,60 +514,10 @@ export async function invoke(
     params.p_workspace_public_id !== context.workspacePublicId
   )
     return fail('OWNER_ACCESS_REQUIRED', 'auth');
-  if (
-    context.pilotMode &&
-    !tool.startsWith('get_') &&
-    !tool.startsWith('list_') &&
-    tool !== 'trivia_find_similar_facts' && tool !== 'trivia_find_similar_facts_v2'
-  ) {
-    // Default closed. Never accept a grant from tool arguments or HTTP.
-    // Only the Edge Function's server-side setting may authorize the exact
-    // MAN-02 create_page RPC, including the fixed workspace and operation key.
-    let grant = '';
-    try {
-      grant = Deno.env.get('MCP_MAN02_APPROVED_SHA256') ?? '';
-    } catch {
-      // Deno's restricted test runtime, or an unavailable env, stays locked.
-    }
-    // Each CR-038 stage has its own short-lived, default-absent, scoped permit.
-    // No grant is sent over HTTP. This does not authenticate the public caller.
-    const phase104Approved = await isApprovedPilot104Write(tool, params, (name) => {
-      try {
-        return Deno.env.get(name);
-      } catch {
-        return undefined;
-      }
-    });
-    if (!(await isApprovedMan02CreatePage(tool, params, grant)) && !phase104Approved) {
-      return fail('PILOT_WRITE_LOCKED', 'auth');
-    }
-  }
   try {
     let raw: unknown;
-    if (context.pilotMode) {
-      try {
-        raw = await executePilotRpc(tool, params, context.actorUserId);
-      } catch (error) {
-        const safe = error instanceof Error ? error.message : '';
-        return fail(isSafeError(safe) ? safe : 'DATABASE_UNAVAILABLE',
-          isSafeError(safe) ? 'domain' : 'rpc_transport', undefined, undefined, true);
-      }
-    } else {
-      const rpc = context.keySession
-        ? await context.keySession.call(tool, params)
-        : await fetch(context.supabaseUrl + '/rest/v1/rpc/' + tool, {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(10000),
-        headers: {
-          apikey: context.publishableKey,
-          Authorization: 'Bearer ' + context.accessToken,
-          'Content-Type': 'application/json',
-          'Accept-Profile': 'api',
-          'Content-Profile': 'api',
-        },
-        body: JSON.stringify(params),
-      });
+    {
+      const rpc = await context.keySession.call(tool, params);
       const rawText = await rpc.text();
       if (new TextEncoder().encode(rawText).byteLength > 256 * 1024) {
         return fail('RPC_RESPONSE_TOO_LARGE', 'output', undefined, undefined, true);
@@ -653,7 +578,7 @@ export async function invoke(
       ],
     };
   } catch (error) {
-    if (context.keySession && error instanceof AuthRejection) {
+    if (error instanceof AuthRejection) {
       context.keyRejection = error;
       if (error.status === 503) return fail('DATABASE_UNAVAILABLE','rpc_transport',undefined,undefined,true);
       return fail(error.status === 401 ? 'AUTH_REQUIRED' : 'FORBIDDEN','auth');
@@ -674,8 +599,6 @@ export function registerFoundationTools(server: McpServer, context?: RequestCont
   // Unauthenticated internal protocol harness must not list/call business tools.
   if (!context) return;
   const scoped = context;
-  const pilot = scoped.pilotMode === true;
-  const profileOutput = pilot ? pilotProfileOutput : oauthProfileOutput;
   server.registerTool(
     'get_account_profile',
     {
@@ -685,7 +608,6 @@ export function registerFoundationTools(server: McpServer, context?: RequestCont
       inputSchema: profileInput,
       outputSchema: profileOutput,
       annotations,
-      _meta: { securitySchemes, 'openai/profile': true },
     },
     async () => {
       const result = await invoke(
@@ -701,7 +623,6 @@ export function registerFoundationTools(server: McpServer, context?: RequestCont
         id: rpc.data.data.profile.id,
         name: rpc.data.data.profile.display_name,
         nickname: rpc.data.data.profile.workspace_name,
-        ...(pilot ? { workspace_public_id: rpc.data.data.profile.workspace_public_id } : {}),
       });
       if (!profile.success) return failure('get_account_profile', 'RPC_RESPONSE_INVALID', 'output');
       return {
@@ -716,10 +637,9 @@ export function registerFoundationTools(server: McpServer, context?: RequestCont
       title: 'Get workspace context',
       description:
         "Use this before workspace-wide planning or when the active modules and defaults are unknown. It returns the authenticated owner's workspace rules and module catalog without changing state.",
-      inputSchema: pilot ? workspaceInput : oauthWorkspaceInput,
+      inputSchema: workspaceInput,
       outputSchema: workspaceOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args: { request_schema_version?: 1; workspace_public_id?: string }) => {
       const workspaceId = args.workspace_public_id ?? scoped.workspacePublicId;
@@ -744,7 +664,6 @@ export function registerFoundationTools(server: McpServer, context?: RequestCont
       inputSchema: pagesInput,
       outputSchema: pagesOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(
@@ -771,7 +690,6 @@ export function registerFoundationTools(server: McpServer, context?: RequestCont
       inputSchema: contextInput,
       outputSchema: contextOutput,
       annotations,
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

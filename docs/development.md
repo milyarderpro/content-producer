@@ -8,7 +8,7 @@ ada di [operations](operations.md).
 
 **Dasar panduan:** baseline `d6e7fe83ea006931f85624c4d60486f92ab3438c` beserta
 perubahan cleanup lokal yang dicatat pada audit (25 Oktober 2026), serta source
-cutover v2 CR-059 (3 November 2026). Katalog kandidat memuat 31 tool aktif;
+cutover v2 CR-059 (3 November 2026). Katalog CR-064 memuat 33 tool aktif;
 pengembangan draft baru mengikuti `trivia_find_similar_facts_v2` →
 `save_post_v2` → `get_post`, revisi melalui `revise_post_v2`.
 Command berasal dari script repository serta bantuan CLI
@@ -19,7 +19,7 @@ disebutkan lain.
 **Kandidat CR-062 (13 November 2026):** source lokal menambah dua facade katalog
 owner OAuth dan dukungan config2 pada schema MCP. [Kontrak MCP editorial](contracts/trivia-editorial-mcp.md)
 serta [hasil task 7](editorial/configurable-profiles/task-7-results.md) memuat
-scope dan batas buktinya. Catatan baseline 31 tool di atas tetap historis;
+scope dan batas buktinya. Catatan baseline 31 tool tetap historis;
 versi CLI/dependency tidak dinaikkan untuk perubahan ini.
 
 ## 1. Prasyarat sesuai pekerjaan
@@ -68,7 +68,7 @@ di direktori frontend, sebagaimana dijelaskan pada [README frontend](../auth-fro
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Contoh root    | `.env.example`: identitas publik dan URL                                                                               | Acuan nama, bukan pemuat konfigurasi otomatis untuk semua script                  |
 | Build frontend | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`                                                                   | Environment proses build; hanya dua nilai publik ini masuk `dist/config.js`       |
-| Edge OAuth     | `MCP_RESOURCE_URL`, `MCP_ISSUER_URL`, `MCP_OWNER_USER_ID`, `SUPABASE_URL`, serta publishable/anon key sesuai `auth.ts` | Environment Edge; resource/issuer/owner harus cocok dengan lingkungan yang dituju |
+| Edge MCP | `MCP_RESOURCE_URL`, `MCP_OWNER_USER_ID`, `MCP_KEY_DB_URL` | Konfigurasi server dan login database terbatas |
 | Harness HTTP   | Fixture lokal yang dibuat script                                                                                       | Bukan token owner production atau konfigurasi untuk deployment                    |
 
 Script build frontend tidak memuat `.env` sendiri, dan wrapper Node tidak
@@ -129,7 +129,7 @@ flag itu bukan bagian command stop repository.
 
 `functions.mcp` sudah enabled pada konfigurasi; tidak perlu menunggu fase baru
 atau membuat entrypoint placeholder. Namun, start stack tidak otomatis menyediakan
-owner fixture, resource URL, dan konfigurasi OAuth yang cocok untuk semua panggilan.
+owner fixture, resource URL, dan konfigurasi key yang cocok untuk semua panggilan.
 
 Untuk pengujian HTTP terintegrasi, gunakan harness lokal yang sudah ada setelah
 preflight durasi pada [testing](testing.md). Harness membuat owner/credential
@@ -143,9 +143,7 @@ pnpm exec supabase functions serve --help
 
 CLI 2.120.0 melayani semua function lokal; argumen nama function adalah argumen
 legacy, bukan isolasi hanya satu function. `--env-file` memasok environment yang
-dipilih. `--no-verify-jwt` pada gateway tidak menonaktifkan validasi owner OAuth
-di aplikasi. Jangan memilih `fixed-pilot` sebagai cara menghindari konfigurasi
-atau pengujian auth.
+dipilih. `--no-verify-jwt` pada gateway tidak menonaktifkan validasi API key dan owner di Edge.
 
 ## 4. Mengembangkan frontend autentikasi
 
@@ -323,8 +321,8 @@ Sejak merge [PR #105](https://github.com/milyarderpro/content-producer/pull/105)
 wajib untuk perubahan migration, RLS/grant, owner/identity, permission Write,
 atau business RPC sebelum deployment yang diotorisasi. Dispatch
 [`backend-gate-candidate.yml`](../.github/workflows/backend-gate-candidate.yml)
-**manual pada exact final SHA `main`**; periksa source, dua shard 15+18
-(33 file/132 kasus DB untuk kandidat cutover), MCP/Inspector, advisors terpisah, audit,
+**manual pada exact final SHA `main`**; periksa source, dua shard 17+18
+(35 file/242 kasus DB untuk CR-064), MCP/Inspector, advisors terpisah, audit,
 history/lint/cleanup dan aggregate PASS. Tidak ada required check otomatis.
 `test-all`/`backend-technical-gate.yml` kini legacy/rollback CR-020/044.
 Docs-only cukup review isi/tautan, `git diff --check`, dan light CI tanpa full
@@ -341,8 +339,7 @@ Pilihan pemilik `.nvmrc >=22`, `package.json.engines.node >=22 <25`, `.deno-vers
 Server memakai MCP_OWNER_USER_ID dan MCP_KEY_DB_URL dari secret lokal,
 dengan login khusus yang hanya dapat SET ROLE cp_mcp_edge. Gunakan URI
 PostgreSQL tanpa query, TLS terverifikasi untuk host non-loopback. Pisahkan
-login ini dari MCP_KEY_ADMIN_URL. Konfigurasi OAuth lama masih diperlukan
-selama transisi. Client cukup menyimpan URL endpoint dan key di penyimpanan
+login ini dari MCP_KEY_ADMIN_URL. Client cukup menyimpan URL endpoint dan key di penyimpanan
 rahasia. Contoh request dari program lokal, tanpa mencetak hasil pribadi.
 
 ```js

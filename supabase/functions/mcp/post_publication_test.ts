@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -12,11 +13,9 @@ const hash = 'a'.repeat(64);
 const context: RequestContext = {
   requestId: '6.12-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'original-user-jwt',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const responses: Record<string, Record<string, unknown>> = {
   mark_post_posted: {
@@ -80,31 +79,31 @@ const archiveInput = {
 };
 
 Deno.test(
-  '6.12: exactly 33 OAuth tools with closed publication schemas and destructive hints',
+  '6.12: exactly 33 key tools with closed publication schemas and destructive hints',
   async () => {
     const tools = (await mcp('tools/list')).result.tools;
     check(MCP_TOOL_COUNT === 33 && tools.length === 33, 'EXACT_36');
     for (const name of POST_PUBLICATION_TOOL_NAMES) {
       const tool = tools.find((entry: { name: string }) => entry.name === name);
       check(tool?.inputSchema.additionalProperties === false, 'CLOSED_INPUT');
-      check(!Object.hasOwn(tool ?? {}, 'outputSchema'), 'OPTIONAL_OUTPUT_OMITTED');
-      check(tool?._meta.securitySchemes[0].type === 'oauth2', 'OAUTH');
+      check(Object.hasOwn(tool ?? {}, 'outputSchema'), 'OUTPUT_SCHEMA_REQUIRED');
+    check(tool && !tool._meta?.securitySchemes, 'host metadata');
       check(tool.annotations.readOnlyHint === false, 'WRITE_TOOL');
       check(tool.annotations.destructiveHint === true, 'DESTRUCTIVE_HINT');
       check(tool.annotations.openWorldHint === false, 'CLOSED_WORLD');
-      check(!Object.hasOwn(tool._meta, 'openai/profile'), 'NO_PROFILE');
+      check(!Object.hasOwn(tool._meta ?? {}, 'openai/profile'), 'NO_PROFILE');
     }
   },
 );
 
-Deno.test('6.12: forwards exact manual publication/archival data with original JWT', async () => {
+Deno.test('6.12: forwards exact manual publication/archival data with no forwarded credentials', async () => {
   const previous = globalThis.fetch;
   const calls: Array<{ name: string; params: Record<string, unknown> }> = [];
   globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
     const name = String(input).split('/').pop()!;
     const headers = new Headers(init?.headers);
-    check(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'ORIGINAL_JWT');
-    check(headers.get('apikey') === context.publishableKey, 'PUBLIC_KEY');
+    check(headers.get('Authorization') === null, 'NO_JWT');
+    check(headers.get('apikey') === null, 'NO_PUBLIC_KEY');
     check(headers.get('Content-Profile') === 'api', 'PUBLIC_RPC');
     calls.push({ name, params: JSON.parse(String(init?.body)) });
     return Promise.resolve(Response.json({ response_schema_version: 1, data: responses[name] }));
@@ -128,7 +127,7 @@ Deno.test('6.12: forwards exact manual publication/archival data with original J
       ),
       'NO_IDENTITY_OVERRIDES',
     );
-    check(!JSON.stringify(archived.content).includes(context.accessToken), 'TOKEN_PRIVACY');
+    check(!JSON.stringify(archived.content).includes('private-fixture-token'), 'TOKEN_PRIVACY');
   } finally {
     globalThis.fetch = previous;
   }

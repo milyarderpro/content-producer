@@ -11,7 +11,7 @@ const checkScript = readFileSync('scripts/check.ts', 'utf8');
 const readWorkflow = (name: string) => readFileSync(join('.github/workflows', name), 'utf8');
 const ci = readWorkflow('ci.yml');
 const gate = readWorkflow('backend-technical-gate.yml');
-const probe = readWorkflow('hosted-oauth-probe.yml');
+const probe = readWorkflow('hosted-mcp-denial.yml');
 const candidate = readWorkflow('backend-gate-candidate.yml');
 const temporary: string[] = [];
 afterEach(() => {
@@ -220,7 +220,7 @@ describe('Workflow aktif menjaga batas CI dan gate backend', () => {
       'backend-gate-candidate.yml',
       'backend-technical-gate.yml',
       'ci.yml',
-      'hosted-oauth-probe.yml',
+      'hosted-mcp-denial.yml',
     ]);
     expect(ci).toMatch(/^ {2}push:/m);
     expect(ci).toMatch(/^ {2}pull_request:/m);
@@ -316,7 +316,7 @@ describe('Workflow aktif menjaga batas CI dan gate backend', () => {
       'install',
       'start',
       'reset',
-      'oauth_owner',
+      'key_owner',
       'audit_before',
       'inspector',
       'audit_after',
@@ -348,8 +348,11 @@ describe('Workflow aktif menjaga batas CI dan gate backend', () => {
     expect(ci).not.toMatch(/pnpm run (?:supabase:start|supabase:reset|test-all|test:database)/);
     expect(ci).not.toContain('functions deploy');
     expect(ci).not.toContain('curl ');
-    expect(ci).toContain('mcp-probe/handler_test.ts');
-    expect(ci).toContain("steps.changes.outputs.probe_changed == 'true'");
+    expect(ci).not.toContain('mcp-probe/');
+    expect(ci).not.toContain('probe_changed');
+    expect(probe).toContain('test "$code" = 401');
+    expect(probe).toContain('www-authenticate: *Bearer');
+    expect(probe).toContain('= 404');
     expect(probe).not.toMatch(/"method"\s*:\s*"tools\/call"/);
   });
 

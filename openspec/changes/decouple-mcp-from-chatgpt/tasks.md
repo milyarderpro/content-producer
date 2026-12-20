@@ -38,15 +38,15 @@ lulus pnpm run check dan tes fokus terkait.
 - [x] 5.1 Adaptasi batch_a_server.ts, phase-6-1-http-smoke.ts dan phase-6-13.ts. Buktikan Inspector 33 valid, 33 invalid, lima nama v1 ditolak dan owner denial. Uji simpan, baca ulang, revisi, CAS, replay, claim dan config1/2 hanya pada fixture.
 - [x] 5.2 Tinjau perubahan katalog SQL, ACL dan hash sebelum memperbarui pin, manifest, pembagian shard dan package.json. Uji bahwa drift, skip dan file tes yang hilang menyebabkan gate gagal.
 - [x] 5.3 Sesuaikan workflow, tes klasifikasi perubahan dan docs/testing.md. Uji rename/delete, kedua shard, Inspector tepat sekali, audit serta cleanup. Pertahankan workflow legacy dan test-all.
-- [ ] 5.4 Setelah izin rilis, verifikasi backup privat dan simulasi pemulihan. Catat PR, SHA main dan aggregate PASS G4 exact-config sebelum deployment transisi. Cocokkan migration dan Edge terpasang dengan kandidat.
-- [ ] 5.5 Catat hasil LIVE terpisah di docs/live-test untuk Hermes dan Muse dengan key baca masing-masing. Wajib lulus initialize, katalog, profil dan workspace tanpa browser. Hentikan tahap berikut bila salah satu belum PASS.
+- [x] 5.4 Setelah izin rilis, verifikasi backup privat dan simulasi pemulihan. Catat PR, SHA main dan aggregate PASS G4 exact-config sebelum deployment transisi. Cocokkan migration dan Edge terpasang dengan kandidat.
+- [x] 5.5 Catat hasil LIVE terpisah di docs/live-test untuk Hermes dan client HTTPS independen dengan key baca. Wajib lulus initialize, katalog 33 tool, profil dan workspace tanpa browser. Hentikan tahap berikut bila salah satu belum PASS. Catat Muse SKIPPED sesuai keputusan pemilik.
 
 ## 6. Peralihan akhir dan pembersihan
 
-- [ ] 6.1 Tambah migration penutupan grant lama serta urutan pelepasan hook di supabase/config.toml dan panduan operasi. Uji JWT lama, anon, authenticated langsung dan role Edge tanpa key ditolak sementara jalur key sah tetap bekerja.
-- [ ] 6.2 Hapus cabang OAuth, pilot, discovery anonim dan metadata lama. Ganti cakupan oauth_production_test.ts serta pilot_db_test.ts sebelum melepas file pilot. Pastikan tes sesi terbuka setelah pencabutan gagal pada request berikutnya.
-- [ ] 6.3 Pindahkan import pilot dari trivia_v2_cutover_check.ts. Lepas trivia_fact.ts dan catalog_schema.ts hanya bila tidak ada pemakai dan komparasi schema lulus. Verifikasi lima nama v1 tetap ditolak dan evidence historis terbaca.
-- [ ] 6.4 Pensiunkan auth-frontend, mcp-probe dan hosted-oauth-probe.yml hanya sesuai inventaris dan keputusan gate. Bersihkan script, environment, lint, CI, dependency dan lockfile. Uji instalasi bersih, seluruh gate pengganti dan audit referensi tersisa.
-- [ ] 6.5 Selaraskan README, AGENTS.md, docs/domain.md, docs/operations.md dan indeks terkait. Tandai bukti lama sebagai historis, periksa tautan dan git diff --check, pastikan plugin dan external tidak berubah.
+- [x] 6.1 Tambah migration penutupan grant lama serta urutan pelepasan hook di supabase/config.toml dan panduan operasi. Uji JWT lama, anon, authenticated langsung dan role Edge tanpa key ditolak sementara jalur key sah tetap bekerja.
+- [x] 6.2 Hapus cabang OAuth, pilot, discovery anonim dan metadata lama. Ganti cakupan oauth_production_test.ts serta pilot_db_test.ts sebelum melepas file pilot. Pastikan tes sesi terbuka setelah pencabutan gagal pada request berikutnya.
+- [x] 6.3 Pindahkan import pilot dari trivia_v2_cutover_check.ts. Lepas trivia_fact.ts dan catalog_schema.ts hanya bila tidak ada pemakai dan komparasi schema lulus. Verifikasi lima nama v1 tetap ditolak dan evidence historis terbaca.
+- [x] 6.4 Pensiunkan auth-frontend, mcp-probe dan hosted-oauth-probe.yml hanya sesuai inventaris dan keputusan gate. Bersihkan script, environment, lint, CI, dependency dan lockfile. Uji instalasi bersih, seluruh gate pengganti dan audit referensi tersisa.
+- [x] 6.5 Selaraskan README, AGENTS.md, docs/domain.md, docs/operations.md dan indeks terkait. Tandai bukti lama sebagai historis, periksa tautan dan git diff --check, pastikan plugin dan external tidak berubah.
 - [ ] 6.6 Verifikasi kandidat final dengan tes fokus, light CI dan G4 manual exact-SHA tersendiri. Catat URL, hash, dua shard, lint, advisors, audit dan aggregate PASS sebelum rilis berizin.
-- [ ] 6.7 Sesudah rilis berizin, uji kembali akses baca kedua client dan penolakan jalur lama pada runtime terverifikasi. Catat layanan hosted yang dinonaktifkan terpisah, batas bukti dan hasil pemulihan bila diperlukan di docs/live-test/results.md.
+- [ ] 6.7 Sesudah rilis berizin, uji kembali akses baca Hermes dan client HTTPS independen dan penolakan jalur lama pada runtime terverifikasi. Catat layanan hosted yang dinonaktifkan terpisah, batas bukti dan hasil pemulihan bila diperlukan di docs/live-test/results.md.

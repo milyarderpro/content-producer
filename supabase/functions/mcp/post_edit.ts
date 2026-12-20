@@ -33,7 +33,6 @@ const rescheduleOutput = envelope(
     replayed: z.boolean(),
   }),
 );
-const securitySchemes = [{ type: 'oauth2', scopes: ['openid', 'email'] }];
 export const POST_EDIT_TOOL_NAMES = ['reschedule_post'] as const;
 
 export function registerPostEditTools(server: McpServer, context?: RequestContext): void {
@@ -48,7 +47,6 @@ export function registerPostEditTools(server: McpServer, context?: RequestContex
       inputSchema: rescheduleInput,
       outputSchema: rescheduleOutput,
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-      _meta: { securitySchemes },
     },
     (args) =>
       invoke(

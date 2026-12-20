@@ -460,8 +460,7 @@ describe('P1 historical error taxonomy and current catalog', () => {
   it('keeps historical v1 error coverage while the active catalog has 33 tools', () => {
     const directory = join(root, 'supabase/functions/mcp');
     const registered = readdirSync(directory)
-      .filter((name) => name.endsWith('.ts') && !name.endsWith('_test.ts') &&
-        name !== 'trivia_fact.ts')
+      .filter((name) => name.endsWith('.ts') && !name.endsWith('_test.ts'))
       .flatMap((name) => {
         const source = readFileSync(join(directory, name), 'utf8');
         const arrays = [
@@ -499,6 +498,7 @@ describe('P1 historical error taxonomy and current catalog', () => {
     expect(new Set(listed)).toEqual(
       new Set([
         ...legacy,
+        'PILOT_WRITE_LOCKED', // CR-064 menghapus pilot. Taksonomi P1 tetap merekam kode ini.
         ...Object.keys(taxonomy.new_codes),
         ...Object.keys(taxonomy.existing_contract_codes),
       ]),

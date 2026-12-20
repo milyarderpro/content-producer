@@ -1,3 +1,4 @@
+import { fixtureSession } from './fixtures/fixture_session.ts';
 import { createAuthenticatedTransport } from './transport.ts';
 import type { RequestContext } from './auth.ts';
 import { MCP_TOOL_COUNT } from './registry.ts';
@@ -12,11 +13,9 @@ const source = { source_type: 'facebook_ui', metric_definition_version: 1 };
 const context: RequestContext = {
   requestId: '6.13-local',
   actorUserId: '11111111-1111-4111-8111-111111111111',
-  oauthClientId: '33333333-3333-4333-8333-333333333333',
+  keyId: '33333333-3333-4333-8333-333333333333',
   workspacePublicId: workspace,
-  accessToken: 'original-user-jwt',
-  supabaseUrl: 'http://127.0.0.1:54321',
-  publishableKey: 'local-public-key',
+  keySession: fixtureSession, keyProfile: 'owner' as const,
 };
 const metrics = {
   views: 0,
@@ -139,23 +138,23 @@ Deno.test(
     for (const name of POST_METRICS_TOOL_NAMES) {
       const tool = tools.find((entry: { name: string }) => entry.name === name);
       check(tool?.inputSchema.additionalProperties === false, 'CLOSED_INPUT');
-      check(!Object.hasOwn(tool ?? {}, 'outputSchema'), 'OPTIONAL_OUTPUT_OMITTED');
-      check(tool?._meta.securitySchemes[0].type === 'oauth2', 'OAUTH');
+      check(Object.hasOwn(tool ?? {}, 'outputSchema'), 'OUTPUT_SCHEMA_REQUIRED');
+    check(tool && !tool._meta?.securitySchemes, 'host metadata');
       check(tool.annotations.readOnlyHint === (name !== 'record_post_performance'), 'READ_ONLY');
       check(tool.annotations.destructiveHint === false, 'NOT_DESTRUCTIVE');
       check(tool.annotations.openWorldHint === false, 'NO_OPEN_WORLD');
-      check(!Object.hasOwn(tool._meta, 'openai/profile'), 'NO_PROFILE');
+      check(!Object.hasOwn(tool._meta ?? {}, 'openai/profile'), 'NO_PROFILE');
     }
   },
 );
 
-Deno.test('6.13: original user JWT, null versus zero and exact public RPC arguments', async () => {
+Deno.test('6.13: no user credentials, null versus zero and exact public RPC arguments', async () => {
   const previous = globalThis.fetch;
   const calls: { name: string; params: Record<string, unknown> }[] = [];
   globalThis.fetch = ((input: Request | URL | string, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
-    check(headers.get('Authorization') === 'Bearer ' + context.accessToken, 'ORIGINAL_JWT');
-    check(headers.get('apikey') === context.publishableKey, 'PUBLIC_KEY');
+    check(headers.get('Authorization') === null, 'NO_JWT');
+    check(headers.get('apikey') === null, 'NO_PUBLIC_KEY');
     check(headers.get('Content-Profile') === 'api', 'PUBLIC_RPC');
     const name = String(input).split('/').pop()!;
     calls.push({ name, params: JSON.parse(String(init?.body)) });
@@ -186,7 +185,7 @@ Deno.test('6.13: original user JWT, null versus zero and exact public RPC argume
       ),
       'NO_IDENTITY_OVERRIDE',
     );
-    check(!JSON.stringify(insights.content).includes(context.accessToken), 'NO_TOKEN_LEAK');
+    check(!JSON.stringify(insights.content).includes('private-fixture-token'), 'NO_TOKEN_LEAK');
   } finally {
     globalThis.fetch = previous;
   }

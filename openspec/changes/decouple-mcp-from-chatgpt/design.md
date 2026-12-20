@@ -20,7 +20,7 @@ Tidak mengubah akun Supabase pemilik, riwayat, isi konten, workflow kreatif atau
 
 Admin lokal menggunakan scripts/mcp-keys.ts melalui koneksi khusus admin. Buat 24 byte acak kriptografis, enkode base64url dengan awalan cp_, tampilkan hanya ke terminal interaktif sekali. Simpan digest SHA-256 unik di internal.mcp_api_keys dengan ID publik, label, owner, profil izin, waktu dibuat, kedaluwarsa opsional dan pencabutan. Hitung status dari tanggal. Key bersama menyulitkan pencabutan selektif. Penyimpanan rahasia yang dapat dibaca ulang memperbesar dampak kebocoran.
 
-Usulan profil awal mengikuti rencana repo. Admin memilih read atau owner secara eksplisit. Read mengizinkan hanya 12 operasi baca. Owner mencakup 33 operasi dengan pemeriksaan bisnis yang sama. Terapkan daftar izin tertutup per nama, terpisah dari annotation. Key owner memberi kemampuan luas sehingga hanya diterbitkan bagi client tepercaya. Flag dari agent tidak membuktikan keputusan manusia. Jangan memberikan key owner untuk penulisan otonom tanpa mekanisme persetujuan yang disahkan. Koneksi awal kedua client memakai read.
+Usulan profil awal mengikuti rencana repo. Admin memilih read atau owner secara eksplisit. Read mengizinkan hanya 12 operasi baca. Owner mencakup 33 operasi dengan pemeriksaan bisnis yang sama. Terapkan daftar izin tertutup per nama, terpisah dari annotation. Key owner memberi kemampuan luas sehingga hanya diterbitkan bagi client tepercaya. Flag dari agent tidak membuktikan keputusan manusia. Jangan memberikan key owner untuk penulisan otonom tanpa mekanisme persetujuan yang disahkan. Gunakan key read untuk Hermes dan pemeriksaan HTTPS independen. Keduanya harus membuktikan inisialisasi, katalog 33 tool, profil dan workspace tanpa browser. Atas keputusan pemilik, uji aplikasi Muse dilewati (SKIPPED). Hasil ini tidak membuktikan kompatibilitas Muse.
 
 ### 2. HTTP dan katalog
 
@@ -36,7 +36,7 @@ Gunakan fungsi SECURITY DEFINER dengan pemilik khusus NOLOGIN tanpa BYPASSRLS, b
 
 ### 4. Penutupan akses lama
 
-Selama transisi, bedakan Bearer cp_ dan JWT secara eksplisit sebelum middleware OAuth. Kegagalan satu jalur bersifat final. Jangan mengaktifkan fixed-pilot. Pertahankan OAuth lama selama verifikasi key pada kedua client. Setelah itu hilangkan cabang JWT dan discovery anonim, cabut akses langsung RPC bisnis untuk role lama termasuk authenticated setelah audit dependensi, pertahankan penolakan anon. Uji dengan token lama yang belum kedaluwarsa. Menunggu token kedaluwarsa saja menyisakan jendela akses.
+Selama transisi, bedakan Bearer cp_ dan JWT secara eksplisit sebelum middleware OAuth. Kegagalan satu jalur bersifat final. Jangan mengaktifkan fixed-pilot. Pertahankan OAuth lama selama verifikasi Hermes dan client HTTPS independen. Setelah itu hilangkan cabang JWT dan discovery anonim, cabut akses langsung RPC bisnis untuk role lama termasuk authenticated setelah audit dependensi, pertahankan penolakan anon. Uji dengan token lama yang belum kedaluwarsa. Menunggu token kedaluwarsa saja menyisakan jendela akses.
 
 ## Risks / Trade-offs
 
@@ -49,6 +49,6 @@ Selama transisi, bedakan Bearer cp_ dan JWT secara eksplisit sebelum middleware 
 ## Migration Plan
 
 1. Sahkan perubahan kontrak dan rollback, simpan acuan terverifikasi, uji pemulihan backup privat serta instalasi bersih dan upgrade di fixture. Pertahankan migration historis.
-2. Rilis transisi berizin setelah G4 exact-SHA. Terapkan migration tambahan sebelum Edge. Verifikasi versi terpasang dan akses baca kedua client dengan key berbeda. Uji positif tulis hanya di fixture.
-3. Setelah dua bukti LIVE lulus, rilis kandidat final melalui G4 tersendiri. Koordinasikan penutupan akses OAuth di Edge dan DB dalam jendela pemeliharaan. Lepas hook hanya setelah konfigurasi tidak lagi menunjuknya. Uji ulang key, penolakan JWT dan jalur langsung. Pisahkan penghentian layanan hosted dari penghapusan source.
+2. Rilis transisi berizin setelah G4 exact-SHA. Terapkan migration tambahan sebelum Edge. Verifikasi versi terpasang dan akses baca Hermes serta client HTTPS independen. Uji positif tulis hanya di fixture.
+3. Setelah dua bukti LIVE lulus, rilis kandidat final melalui G4 tersendiri. Koordinasikan penutupan akses OAuth di Edge dan DB dalam jendela pemeliharaan. Lepas hook hanya setelah konfigurasi tidak lagi menunjuknya. Ulangi uji baca Hermes dan client independen, penolakan JWT dan jalur langsung. Pisahkan penghentian layanan hosted dari penghapusan source.
 4. Jika transisi gagal, pertahankan OAuth dan cabut key terdampak. Bila isolasi gagal, tutup akses terdampak segera. Setelah grant lama dicabut, pulihkan hanya pasangan konfigurasi, migration koreksi dan Edge yang telah diuji dan diotorisasi. Jangan menghidupkan kembali key dicabut, menimpa konten baru atau mengaktifkan pilot.

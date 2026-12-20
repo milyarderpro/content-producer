@@ -284,8 +284,10 @@ max_frequency = "5s"
 # uri = "pg-functions://postgres/auth/before-user-created-hook"
 
 # This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
+# CR-064 final local configuration. Never push project-wide Auth settings
+# over a shared installation. Detach the hook before retiring its SQL function.
 [auth.hook.custom_access_token]
-enabled = true
+enabled = false
 uri = "pg-functions://postgres/internal/mcp_oauth_resource_audience_v1"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
@@ -367,12 +369,12 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = true
+# No OAuth authorization server required by the key-only MCP.
+enabled = false
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
-allow_dynamic_registration = true
+allow_dynamic_registration = false
 
 [edge_runtime]
 enabled = true
@@ -385,15 +387,8 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
-# The MCP function validates OAuth requests in its own middleware so unauthenticated
-# discovery and WWW-Authenticate challenge requests can reach it. The function
-# is disabled until its Phase 6 entrypoint exists; Phase 6 enables it.
+# Edge enforces the API key on every MCP request. JWT gateway stays off.
 [functions.mcp]
-enabled = true
-verify_jwt = false
-
-# Temporary Phase 10.1 anonymous tool-discovery probe (CR-030).
-[functions.mcp-probe]
 enabled = true
 verify_jwt = false
 
